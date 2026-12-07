@@ -1,0 +1,82 @@
+// 바다의 한 시간(tick 1)을 계산한다. 나중에 서버 배치가 부를 진입점이 이 stepWorld다.
+import { updateAftermath } from './aftermath';
+import { isEgg } from './body';
+import { updateBuddies } from './buddies';
+import { createContext, isAwake, logEvent, rebuildZoneIndex, type TickContext } from './context';
+import { maybeOfferCrossroad } from './crossroads';
+import { recordEncounters } from './encounters';
+import { FEEDING } from './feeding';
+import { updateForecasts } from './forecasts';
+import { applyGrowth } from './growth';
+import { updateOthers } from './others';
+import { chance, random } from './rng';
+import { updateSchools } from './schools';
+import { getSpecies } from './species';
+import { updateTraits } from './traits';
+import type { Fish, World } from './types';
+import { addChildEgg, hatch } from './world';
+
+/** 깨어 있을 때 / 잘 때 한 시간에 오르는 배고픔 */
+const HUNGER_AWAKE = 7;
+const HUNGER_ASLEEP = 3;
+/** 이 배고픔 미만일 때만 자란다 */
+const GROW_HUNGER_LIMIT = 60;
+/** 종별 성장 속도에 곱하는 전체 배율(밸런스 조정용) */
+const GROWTH_MULT = 2;
+/** 바다에 남은 성체가 한 시간에 알을 낳을 확률 */
+const LAY_EGG_CHANCE = 0.025;
+
+/** 순서에 따른 유불리가 없게 섞는다 */
+function shuffled(world: World, list: Fish[]): Fish[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random(world) * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** 배고픔이 오르고, 배부른 만큼 자란다(내 물고기·다른 유저 물고기 모두) */
+function updateBody(ctx: TickContext, fish: Fish): void {
+  const awake = isAwake(ctx, fish);
+  fish.hunger = Math.min(100, fish.hunger + (awake ? HUNGER_AWAKE : HUNGER_ASLEEP));
+  if (fish.hunger >= GROW_HUNGER_LIMIT) return;
+  const rate = getSpecies(fish.speciesId).growthRate;
+  applyGrowth(ctx.world, fish, rate * GROWTH_MULT * (1 - fish.hunger / 100) * (awake ? 1 : 0.5));
+}
+
+/** 바다에 남기기로 한 성체가 가끔 알을 낳는다. 엄마를 적은 같은 종 알이 유저에게 생긴다(대물림) */
+function maybeLayEgg(ctx: TickContext, fish: Fish): void {
+  if (fish.owner !== 'player' || !fish.adultDecided || fish.hunger >= 50) return;
+  if (!chance(ctx.world, LAY_EGG_CHANCE)) return;
+  fish.stats.eggs++;
+  logEvent(ctx.world, fish, 'laidEgg');
+  addChildEgg(ctx.world, fish);
+}
+
+/** 한 시간 진행: 부화 → 예보 시작·끝 → 먹이(사냥) → 몸 상태 → 버릇 → 만남 기록 → 알 낳기 → 무리 이탈 → 단짝 → 갈림길 → 그 뒤 소식 → 다른 유저 물고기 들고 남 */
+export function stepWorld(world: World): void {
+  world.tick++;
+  for (const fish of world.fish) {
+    if (fish.alive && isEgg(fish) && world.tick >= fish.hatchAt) hatch(world, fish);
+  }
+
+  updateForecasts(world); // 예보된 무리가 먼저 도착해야 이번 시간 사냥에 끼어든다
+  const ctx = createContext(world);
+  const active = () => world.fish.filter((f) => f.alive && !isEgg(f));
+
+  for (const fish of shuffled(world, active())) {
+    if (fish.alive && isAwake(ctx, fish)) FEEDING[getSpecies(fish.speciesId).diet].feed(ctx, fish);
+  }
+  rebuildZoneIndex(ctx); // 잡아먹힌 물고기를 뺀다
+
+  for (const fish of active()) updateBody(ctx, fish);
+  for (const fish of active()) updateTraits(ctx, fish);
+  for (const fish of active()) recordEncounters(ctx, fish);
+  for (const fish of active()) maybeLayEgg(ctx, fish);
+  updateSchools(ctx);
+  updateBuddies(ctx);
+  for (const fish of active()) maybeOfferCrossroad(ctx, fish);
+  updateAftermath(world);
+  updateOthers(world);
+}

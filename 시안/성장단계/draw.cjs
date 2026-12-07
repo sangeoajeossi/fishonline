@@ -1,0 +1,545 @@
+// 물고기 12종의 성장 4단계(치어·유아기·성장기·성체)를 픽셀로 그린다.
+// 시안: 종마다 4단계를 물색 배경에 4배 확대해 PNG 한 장으로 저장한다.
+// 게임용(--game): 종·단계마다 원본 크기·투명 배경 PNG를 헤엄 2프레임(가로로 붙임)으로 저장한다.
+// 사용: node draw.cjs <시안 출력 폴더> [--game <게임 그림 폴더>]
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+
+const OUT = process.argv[2];
+const GAME_OUT = process.argv.indexOf('--game') > 0 ? process.argv[process.argv.indexOf('--game') + 1] : null;
+const UPSCALE = 4;
+
+// ---------- 색 ----------
+const H2 = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+const RGB = (r, g, b) => (Math.max(0, Math.min(255, Math.round(r))) << 16) | (Math.max(0, Math.min(255, Math.round(g))) << 8) | Math.max(0, Math.min(255, Math.round(b)));
+const sh = (c, f) => { const [r, g, b] = H2(c); return RGB(r * f, g * f, b * f); };
+const mix = (a, b, t) => { const A = H2(a), B = H2(b); return RGB(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); };
+
+// ---------- 도화지 ----------
+// 색(col)과 불투명도(alp)를 따로 들고 있다가, 시안은 물색 배경 위에 합치고 게임용은 투명 그대로 저장한다
+let W = 0, HC = 0, col = null, alp = null, tag = null, T = 0, ALPHA = 1;
+function canvas(w, h) {
+  W = w; HC = h;
+  col = new Int32Array(w * h); alp = new Float32Array(w * h); tag = new Int16Array(w * h).fill(-1);
+}
+/** 점 하나. ALPHA < 1이면 반투명(투명한 치어) — 아래에 이미 칠한 색과 섞인다 */
+function put(x, y, c, a = ALPHA) {
+  x = Math.round(x); y = Math.round(y);
+  if (x < 0 || y < 0 || x >= W || y >= HC) return;
+  const i = y * W + x;
+  if (alp[i] <= 0 || a >= 1) { col[i] = c; alp[i] = Math.max(a, a >= 1 ? 1 : 0); }
+  else { col[i] = mix(col[i], c, a); alp[i] = alp[i] + a * (1 - alp[i]); }
+  tag[i] = T;
+}
+const bez = (p0, p1, p2, n = 16) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t; o.push([a * p0[0] + b * p1[0] + c * p2[0], a * p0[1] + b * p1[1] + c * p2[1]]); } return o; };
+const inside = (p, x, y) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) r = !r; } return r; };
+function fill(p, f) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) if (inside(p, x + 0.5, y + 0.5)) put(x, y, typeof f === 'function' ? f(x, y) : f);
+}
+const ell = (cx, cy, rx, ry, n = 36) => { const o = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; o.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return o; };
+const cel = (c, l) => (l > 0.75 ? mix(c, 0xffffff, 0.3) : l > 0.3 ? c : sh(c, 0.75));
+/** tag가 t인 그림 둘레에 1칸 외곽선(그림 색보다 어둡게) */
+function outline(t, f = 0.45, a = ALPHA) {
+  const add = [];
+  for (let y = 0; y < HC; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; if (tag[i] === t) continue;
+    for (const [p, q] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (p < 0 || q < 0 || p >= W || q >= HC) continue;
+      const j = q * W + p; if (tag[j] === t) { add.push([x, y, sh(col[j], f)]); break; }
+    }
+  }
+  for (const [x, y, c] of add) { put(x, y, c, Math.min(1, a + 0.25)); tag[y * W + x] = 999; }
+}
+const shade = (cx, cy, rx, ry, f) => (x, y) => { const nx = (x - cx) / rx, ny = (y - cy) / ry; return cel(f(nx, ny, x, y), 0.62 - ny * 0.45 + nx * 0.1 - (nx * nx + ny * ny) * 0.25); };
+function fishShape(cx, cy, rx, ry, snout, belly = 0.92) {
+  const top = [], bot = [];
+  for (let i = 0; i <= 40; i++) { const u = -1 + i / 20; let h = ry * Math.sqrt(Math.max(0, 1 - u * u)); if (u < 0) h *= 1 + u * 0.45; if (u > snout) h *= 1 - (u - snout) * 0.9; top.push([cx + u * rx, cy - h]); bot.unshift([cx + u * rx, cy + h * belly]); }
+  return [...top, ...bot];
+}
+function hilite(cx, cy, rx, ry) { if (ry < 3) return; for (let x = Math.round(cx - rx * 0.4); x < cx + rx * 0.3; x++) put(x, Math.round(cy - ry * 0.72 + (Math.abs(x - cx) / rx) * ry * 0.3), 0xffffff, Math.min(1, ALPHA + 0.2)); }
+/** 눈: 5·4는 홍채+동공+반짝이, 3은 홍채 테두리+동공, 2는 검은 2×2 */
+function eye(ex, ey, size, iris) {
+  ex = Math.round(ex); ey = Math.round(ey);
+  const a = 1; // 눈은 투명한 치어도 또렷하게
+  if (size === 5) {
+    [[-1, 0, 1], [-2, -1, 0, 1, 2], [-2, -1, 0, 1, 2], [-2, -1, 0, 1, 2], [-1, 0, 1]].forEach((xs, ri) => xs.forEach((dx) => { const dy = ri - 2; put(ex + dx, ey + dy, Math.abs(dx) === 2 || Math.abs(dy) === 2 ? sh(iris, 0.55) : iris, a); }));
+    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([p, q]) => put(ex + p, ey + q, 0x0a0a0e, a)); put(ex - 1, ey - 1, 0xffffff, a);
+  } else if (size === 4) {
+    [[0, 1], [-1, 0, 1, 2], [-1, 0, 1, 2], [0, 1]].forEach((xs, ri) => xs.forEach((dx) => { const dy = ri - 1; put(ex + dx, ey + dy, dx === -1 || dx === 2 || dy === -1 || dy === 2 ? sh(iris, 0.55) : iris, a); }));
+    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([p, q]) => put(ex + p, ey + q, 0x0a0a0e, a)); put(ex, ey, 0xffffff, a);
+  } else if (size === 3) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) put(ex + dx, ey + dy, Math.abs(dx) + Math.abs(dy) === 2 ? sh(iris, 0.5) : iris, a);
+    put(ex, ey, 0x0a0a0e, a); put(ex + 1, ey, 0x0a0a0e, a);
+  } else {
+    put(ex, ey, 0x0a0a0e, a); put(ex + 1, ey, 0x0a0a0e, a); put(ex, ey + 1, 0x0a0a0e, a); put(ex + 1, ey + 1, 0x0a0a0e, a);
+  }
+}
+function tail(x, cy, s, c, fork) {
+  const p = fork
+    ? [...bez([x, cy - s * 0.2], [x - s * 0.5, cy - s * 0.6], [x - s * 1.05, cy - s]), ...bez([x - s * 1.05, cy - s], [x - s * 0.55, cy - s * 0.1], [x - s * 0.5, cy]), ...bez([x - s * 0.5, cy], [x - s * 0.55, cy + s * 0.1], [x - s * 1.05, cy + s]), ...bez([x - s * 1.05, cy + s], [x - s * 0.5, cy + s * 0.6], [x, cy + s * 0.2])]
+    : [...bez([x, cy - s * 0.25], [x - s * 0.6, cy - s], [x - s, cy - s * 0.7]), ...bez([x - s, cy - s * 0.7], [x - s * 0.85, cy], [x - s, cy + s * 0.7]), ...bez([x - s, cy + s * 0.7], [x - s * 0.6, cy + s], [x, cy + s * 0.25])];
+  fill(p, (px, py) => (Math.abs(px - x) / s > 0.75 ? sh(c, 0.85) : Math.round(py) % 2 === 0 ? sh(c, 0.92) : c));
+}
+const mouth = (x, y) => { put(x, y, 0x402020, 1); put(x - 1, y, 0x402020, 1); };
+/** 투명한 치어의 몸속(창자·등뼈)이 비쳐 보이게 */
+function guts(cx, cy, rx, ry) {
+  for (let x = Math.round(cx - rx * 0.6); x < cx + rx * 0.5; x++) put(x, Math.round(cy), 0xd8e4ec, 0.6);
+  fill(ell(cx + rx * 0.15, cy + ry * 0.35, Math.max(1, rx * 0.2), Math.max(0.8, ry * 0.25), 12), 0x8a6a50);
+}
+const finPoly = (pts, c) => fill(pts, c);
+
+// ---------- 일반 물고기 ----------
+/**
+ * o: rx, ry, snout, tailSize, fork, alpha, bodyCol(nx,ny,x,y), tailCol, eyeSize, iris, larva(창자 보임), fins(cx,cy,rx,ry), after(cx,cy,rx,ry)
+ */
+function genericFish(cx, cy, o, tg) {
+  ALPHA = o.alpha ?? 1;
+  T = tg;
+  tail(cx - o.rx * 0.85, cy, o.tailSize, o.tailCol, o.fork);
+  if (o.fins) o.fins(cx, cy, o.rx, o.ry);
+  fill(fishShape(cx, cy, o.rx, o.ry, o.snout ?? 0.72), shade(cx, cy, o.rx, o.ry, o.bodyCol));
+  if (o.larva) guts(cx, cy, o.rx, o.ry);
+  else hilite(cx, cy, o.rx, o.ry);
+  outline(tg);
+  T = tg + 1;
+  if (o.after) o.after(cx, cy, o.rx, o.ry);
+  eye(cx + o.rx * (o.eyeX ?? 0.6), cy - o.ry * 0.25, o.eyeSize, o.iris);
+  if (o.eyeSize >= 4) mouth(Math.round(cx + o.rx * 0.96), Math.round(cy + Math.max(1, o.ry * 0.25)));
+  ALPHA = 1;
+}
+
+// ---------- 종별 4단계 ----------
+const K = [0.4, 0.55, 0.75, 1]; // 단계별 크기 배율(기본)
+
+const SPECIES = {
+  '01_흰동가리': {
+    cell: [44, 30], bg: [0x6fd0f0, 0x2f8abf],
+    draw(cx, cy, s, tg) {
+      const k = [0.42, 0.58, 0.78, 1][s];
+      const rx = 12.75 * k, ry = 7.9 * k * (s === 0 ? 0.85 : 1);
+      const bands = [[], [-0.05], [-0.05, 0.55], [-0.6, 0.0, 0.55]][s];
+      const orange = [0xffd2a8, 0xff9a48, 0xff7e22, 0xff7418][s];
+      genericFish(cx, cy, {
+        rx, ry, tailSize: 16 * 0.375 * k * 1.6, fork: false, alpha: s === 0 ? 0.6 : 1, larva: s === 0,
+        tailCol: s === 0 ? 0xffe0c0 : 0xff8a2c, eyeSize: [3, 4, 4, 5][s], iris: [0x6a5040, 0xd88a2a, 0xe0902a, 0xe0902a][s],
+        bodyCol: (nx, ny) => { for (const b of bands) { const d = Math.abs(nx - b + ny * 0.12); const w = s === 1 ? 0.07 : 0.09; if (d < w) return 0xfffaf2; if (s >= 2 && d < w + 0.08) return 0x22222a; } return ny > 0.35 ? mix(orange, 0xffffff, 0.25) : orange; },
+        fins: s === 0 ? null : (x, y, rx2, ry2) => {
+          finPoly([...bez([x - rx2 * 0.55, y - ry2 * 0.7], [x - rx2 * 0.4, y - ry2 * 1.35], [x - rx2 * 0.05, y - ry2 * 1.15]), ...bez([x - rx2 * 0.05, y - ry2 * 1.15], [x + rx2 * 0.05, y - ry2], [x + rx2 * 0.35, y - ry2 * 0.85])], s >= 2 ? 0xff8a2c : 0xffa050);
+          finPoly(bez([x - rx2 * 0.35, y + ry2 * 0.7], [x - rx2 * 0.15, y + ry2 * 1.35], [x + rx2 * 0.05, y + ry2 * 0.7]), s >= 2 ? 0xff8a2c : 0xffa050);
+        },
+      }, tg);
+    },
+  },
+  '02_정어리': {
+    cell: [40, 20], bg: [0x6fd0f0, 0x2f8abf],
+    draw(cx, cy, s, tg) {
+      const k = [0.45, 0.6, 0.8, 1][s];
+      const rx = 14 * k, ry = 5 * k * (s === 0 ? 0.7 : 1);
+      genericFish(cx, cy, {
+        rx, ry, tailSize: 7 * k, fork: true, alpha: s === 0 ? 0.5 : 1, larva: s === 0, snout: 0.75,
+        tailCol: s === 0 ? 0xdde8f0 : 0x5a86ad, eyeSize: [2, 3, 4, 4][s], iris: 0x9ab0c0,
+        bodyCol: (nx, ny) => (s === 0 ? 0xe8f0f6 : ny > 0.1 ? 0xdfe9f0 : [0, 0x6a98bf, 0x4a7ca8, 0x3e6f99][s]),
+        fins: s === 0 ? null : (x, y, rx2, ry2) => finPoly(bez([x - rx2 * 0.1, y - ry2 * 0.8], [x + rx2 * 0.05, y - ry2 * 1.9], [x + rx2 * 0.25, y - ry2 * 0.8]), 0x4a78a2),
+        after: (x, y, rx2) => { const n = [0, 0, 2, 4][s]; for (let i = 0; i < n; i++) put(x + rx2 * 0.35 - i * 4 * k, y + 1, 0x1f3a55); },
+      }, tg);
+    },
+  },
+  '03_샛비늘치': {
+    cell: [32, 18], bg: [0x2f7fa8, 0x14365e],
+    draw(cx, cy, s, tg) {
+      const k = [0.5, 0.65, 0.82, 1][s];
+      const rx = 11 * k, ry = 5 * k;
+      genericFish(cx, cy, {
+        rx, ry, tailSize: 6 * k, fork: true, alpha: s === 0 ? 0.5 : 1, larva: s === 0, snout: 0.7,
+        tailCol: s === 0 ? 0xc0d8e8 : 0x2f5d88, eyeSize: [3, 4, 5, 5][s], iris: 0x5a8ab0, eyeX: 0.55,
+        bodyCol: (nx, ny) => (s === 0 ? 0xd8e8f2 : ny > 0.35 ? 0x5d86a8 : [0, 0x3a6a96, 0x2e5a86, 0x274f78][s]),
+        after: (x, y, rx2, ry2) => { const n = [0, 2, 4, 5][s]; for (let i = 0; i < n; i++) put(x + rx2 * 0.4 - i * 3 * k, y + ry2 * 0.75, 0x9ff3ff); },
+      }, tg);
+    },
+  },
+  '04_해마': {
+    cell: [34, 54], bg: [0x6fd0f0, 0x2f8abf],
+    draw(cx, cy, s, tg) {
+      const k = [0.4, 0.55, 0.75, 1][s];
+      const c = [0x4a3628, 0x8a6a3a, 0xd09030, 0xf0b030][s];
+      const ring = sh(c, 0.7), light = mix(c, 0xffffff, 0.35);
+      const X = (v) => cx + v * k, Y = (v) => cy + v * k;
+      T = tg;
+      // 등지느러미(반투명, 살이 보임): 몸 뒤쪽
+      if (s >= 1) { ALPHA = 0.7; fill([[X(-3.5), Y(-7)], [X(-8.5), Y(-4.5)], [X(-8), Y(-1)], [X(-3.5), Y(0.5)]], (x, y) => (Math.round(y) % 2 ? light : mix(c, 0xffffff, 0.15))); ALPHA = 1; }
+      // 몸통 중심선: 목은 가늘고 배는 앞으로 볼록, 꼬리는 앞으로 말림
+      const P = [[0, -17, 3.4], [-2.4, -12.6, 2.3], [-1.6, -8.2, 3.7], [0.4, -3.2, 4.8], [0.6, 1.8, 4.4], [-0.8, 6.4, 3.0], [-1, 10, 2.1], [0.4, 13.4, 1.6], [2.8, 15.8, 1.2], [5, 15, 1.0], [5, 12.8, 0.8]];
+      for (let i = 1; i < P.length - 1; i++) for (let q = 0; q <= 6; q++) {
+        const t = q / 6, [x1, y1, r1] = P[i], [x2, y2, r2] = P[i + 1], r = Math.max(0.6, (r1 + (r2 - r1) * t) * k), mx = X(x1 + (x2 - x1) * t), my = Y(y1 + (y2 - y1) * t);
+        fill(ell(mx, my, r, r, 20), (x, y) => {
+          const front = x > mx; // 배 쪽은 밝게
+          const isRing = s >= 1 && (Math.round(y - cy) % 3 === 0); // 뼈 고리
+          const dot = s >= 2 && !isRing && ((Math.round(x) * 7 + Math.round(y) * 11) % 13 === 0);
+          return cel(dot ? 0xffffff : isRing ? ring : front ? light : c, 0.62 - ((x - mx) / (r + 0.1)) * -0.2);
+        });
+      }
+      // 머리와 관 모양 주둥이
+      fill(ell(X(0.4), Y(-17), 3.6 * k, 3.1 * k, 24), (x, y) => cel(c, 0.7 - (y - Y(-17)) / (6 * k)));
+      fill([[X(2.2), Y(-18.3)], [X(10.2), Y(-17.2)], [X(10.2), Y(-15.6)], [X(2.6), Y(-15.2)]], (x) => (x > X(9.4) ? sh(c, 0.6) : c));
+      // 머리 위 왕관 돌기(성장기부터 뾰족해짐)
+      if (s >= 1) fill([[X(-1.6), Y(-19.4)], [X(-0.9), Y(s >= 2 ? -23.2 : -21.4)], [X(0.2), Y(-21)], [X(1.1), Y(s >= 2 ? -22.8 : -21.2)], [X(1.9), Y(-19.4)]], s >= 2 ? light : c);
+      // 등 쪽 작은 돌기: 고리마다 한 점
+      if (s >= 1) for (let i = 2; i < P.length - 2; i++) { const [px, py, pr] = P[i]; put(X(px) - pr * k - 1, Y(py), ring); }
+      outline(tg, 0.45);
+      T = tg + 1;
+      // 가슴지느러미(목 뒤, 반투명)
+      if (s >= 1) { ALPHA = 0.65; fill([[X(-1.2), Y(-14.2)], [X(-4), Y(-15.2)], [X(-3.6), Y(-12.6)]], light); ALPHA = 1; }
+      eye(X(1.1), Y(-17.6), [2, 3, 4, 4][s], [0x806040, 0xa07030, 0x8a5a20, 0x8a5a20][s]);
+      put(X(10.2), Y(-16.4), 0x402018);
+    },
+  },
+  '05_고등어': {
+    cell: [64, 24], bg: [0x6fd0f0, 0x2f8abf],
+    draw(cx, cy, s, tg) {
+      const k = [0.4, 0.55, 0.75, 1][s];
+      const rx = 22 * k, ry = 6.5 * k;
+      genericFish(cx, cy, {
+        rx, ry, tailSize: 9 * k, fork: true, alpha: s === 0 ? 0.5 : 1, larva: s === 0,
+        tailCol: s === 0 ? 0xd8e8f0 : 0x2f7fa8, eyeSize: [3, 4, 4, 5][s], iris: 0x8ab0c8, eyeX: 0.62,
+        bodyCol: (nx, ny, x, y) => {
+          if (s === 0) return 0xe0ecf2;
+          if (ny > 0.05) return 0xe8f0f4;
+          if (s === 1) return Math.round(x) % 4 === 0 ? 0x5a8aa8 : 0x7aaac4; // 어릴 땐 세로 줄
+          return Math.round(x + Math.sin(y * 1.4) * 1.5) % 4 === 0 ? 0x1a3a52 : s === 2 ? 0x3a90b0 : 0x2f8aa8;
+        },
+        fins: s === 0 ? null : (x, y, rx2, ry2) => finPoly(bez([x - rx2 * 0.05, y - ry2 * 0.85], [x + rx2 * 0.05, y - ry2 * 1.9], [x + rx2 * 0.22, y - ry2 * 0.85]), 0x2f7fa8),
+        after: (x, y, rx2, ry2) => { if (s < 3) return; for (let i = 0; i < 4; i++) { put(x - rx2 * 0.55 - i * 2, y - ry2 * 0.75 + i * 0.6, 0xf0d040); put(x - rx2 * 0.55 - i * 2, y + ry2 * 0.7 - i * 0.6, 0xf0d040); } },
+      }, tg);
+    },
+  },
+  '06_쏠배감펭': {
+    cell: [44, 50], bg: [0x6fd0f0, 0x2f8abf],
+    draw(cx, cy, s, tg) {
+      const k = [0.4, 0.55, 0.75, 1][s];
+      const rx = 13.5 * k, ry = 8.25 * k;
+      const red = [0xe8a8a0, 0xd88a80, 0xc04a3c, 0xb8382c][s];
+      const fins = (x, y) => {
+        const n = [4, 6, 8, 8][s];
+        for (let i = 0; i < n; i++) {
+          const a = -2.2 + i * 0.12, len = ((26 + ((i * 5) % 3) * 4) * 0.375) * k * (s === 1 ? 1.25 : 1), bx = x - rx * 0.45 + i * rx * (0.9 / n), by = y - ry * 0.75, tip = [bx + Math.cos(a) * len * 0.45, by + Math.sin(a) * len];
+          if (s >= 1 && i < n - 1) fill([[bx, by + 1], tip, [bx + rx * 0.13, by + 1]], s === 1 ? 0xf8e0d8 : 0xf4d8c8);
+          bez([bx, by + 1], [bx - 1, by - len * 0.5], tip, 12).forEach(([px, py], q) => put(px, py, q % 3 < 1 ? red : 0xfff1e2));
+        }
+      };
+      genericFish(cx, cy, {
+        rx, ry, tailSize: 6 * k * 1.6, fork: false, alpha: s === 0 ? 0.55 : 1, larva: s === 0, snout: 0.75,
+        tailCol: 0xffd8c8, eyeSize: [3, 4, 4, 5][s], iris: 0xc84030, eyeX: 0.55,
+        bodyCol: (nx, ny, x) => { if (s === 0) return 0xfde8e0; const v = Math.sin((x * (s === 1 ? 0.6 : 0.9) + ny * 3) * 0.9); return v > (s === 1 ? 0.7 : 0.45) ? red : ny > 0.45 ? 0xfff6ec : 0xfff1e2; },
+        fins,
+        after: (x, y) => {
+          if (s === 0) return;
+          const m = [0, 3, 4, 4][s];
+          for (let i = 0; i < m; i++) {
+            const a = 0.9 + i * 0.32, bx = x + rx * 0.05, by = y + ry * 0.35, L = (s === 1 ? 1.25 : 1) * k, tip = [bx - Math.sin(a) * 34 * 0.375 * L, by + Math.cos(a) * 24 * 0.375 * L];
+            fill([...bez([bx, by], [bx - Math.sin(a - 0.3) * 26 * 0.375 * L, by + Math.cos(a - 0.3) * 16 * 0.375 * L], tip), ...bez(tip, [bx - Math.sin(a + 0.3) * 14 * 0.375 * L, by + Math.cos(a + 0.3) * 14 * 0.375 * L], [bx + 1.5 * L, by])], 0xf4dccd);
+            bez([bx, by], [bx - Math.sin(a) * 6 * L, by + Math.cos(a) * 4.5 * L], tip, 12).forEach(([px, py], q) => put(px, py, q % 3 < 1 ? red : 0xfff1e2));
+          }
+        },
+      }, tg);
+    },
+  },
+  '07_문어': {
+    cell: [40, 40], bg: [0x4fa8d0, 0x1a4f80],
+    draw(cx, cy, s, tg) {
+      const k = [0.4, 0.55, 0.75, 1][s];
+      const c = [0xf0d8e0, 0xe8a8b8, 0xd06a84, 0xc8506e][s];
+      const armLen = [0.45, 0.7, 0.9, 1][s];
+      ALPHA = s === 0 ? 0.6 : 1; T = tg;
+      for (let a = 0; a < 6; a++) {
+        const bx = cx - 7 * k + a * 2.8 * k, by = cy + 3 * k, ang = -0.9 + a * 0.36, pts = [];
+        for (let q = 0; q <= 14; q++) { const t = q / 14; pts.push([bx + Math.sin(ang) * t * 14 * k * armLen + Math.sin(t * 5 + a) * 2 * t * k, by + t * 14 * k * armLen - Math.max(0, t - 0.7) * 12 * k * armLen * (a % 2 ? 1 : -0.2)]); }
+        pts.forEach(([px, py], q) => { const r = Math.max(0.6, (2.2 * (1 - q / pts.length) + 0.6) * k); fill(ell(px, py, r, r, 12), (x, y) => cel(c, 0.5 - (y - cy) / 40)); if (s >= 2 && q % 3 === 1) put(px + (a < 3 ? 1 : -1), py, 0xf3b8c8); });
+      }
+      const hr = s === 0 ? 1.3 : 1; // 유생은 머리가 크다
+      fill(ell(cx - 2 * k, cy - 6 * k, 10 * k * hr, 9 * k * hr, 40), shade(cx - 2 * k, cy - 6 * k, 10 * k, 9 * k, (nx, ny, x, y) => ((x * 5 + y * 3) % (s === 0 ? 5 : 11) === 0 ? (s === 0 ? 0xc84040 : 0xe88aa0) : c)));
+      outline(tg);
+      T = tg + 1; ALPHA = 1;
+      const ex = Math.round(cx + 5 * k), ey = Math.round(cy - 3 * k);
+      if (s === 0) eye(ex, ey, 2, 0);
+      else { for (let dx = -1; dx <= 2; dx++) put(ex + dx, ey, 0x0a0a0e); put(ex - 1, ey - 1, 0xe0b050); put(ex + 2, ey - 1, 0xe0b050); put(ex - 1, ey + 1, 0xe0b050); put(ex + 2, ey + 1, 0xe0b050); put(ex, ey - 1, 0xffffff); }
+    },
+  },
+  '08_아귀': {
+    cell: [52, 50], bg: [0x14365e, 0x050f22],
+    draw(cx, cy, s, tg) {
+      const k = [0.35, 0.5, 0.75, 1][s];
+      const rx = 17 * k, ry = 12 * k;
+      const c = [0xe0d0c0, 0x2a2420, 0x4a3c30, 0x6a5440][s];
+      const belly = s >= 2 ? 0x8a7258 : sh(c, 1.15);
+      ALPHA = s === 0 ? 0.55 : 1; T = tg;
+      tail(cx - rx * 0.88, cy - ry * 0.05, 6.5 * k, sh(c, 0.85), false);
+      if (s === 0) for (let i = 0; i < 3; i++) bez([cx - rx * 0.2 + i * 3 * k, cy - ry * 0.9], [cx - rx * 0.4 + i * 3 * k, cy - ry * 2.2], [cx - rx * 0.8 + i * 3 * k, cy - ry * 2.8], 10).forEach(([x, y]) => put(x, y, 0xf0e0d0));
+      if (s >= 1) fill(bez([cx - rx * 0.55, cy - ry * 0.55], [cx - rx * 0.45, cy - ry * 1.15], [cx - rx * 0.2, cy - ry * 0.8]), sh(c, 0.9)); // 작은 등지느러미
+      // 몸: 앞쪽 머리가 크고 뒤로 갈수록 가늘다. 아래턱이 위턱보다 앞으로 나온다(주걱턱)
+      const body = [
+        ...bez([cx - rx * 0.85, cy - ry * 0.2], [cx - rx * 0.2, cy - ry * 1.25], [cx + rx * 0.55, cy - ry * 0.85]),
+        ...bez([cx + rx * 0.55, cy - ry * 0.85], [cx + rx * 0.95, cy - ry * 0.6], [cx + rx * 1.0, cy - ry * 0.05]),
+        ...(s >= 1 ? [[cx + rx * 1.12, cy + ry * 0.12]] : []),
+        ...bez([cx + rx * 1.08, cy + ry * 0.3], [cx + rx * 0.9, cy + ry * 0.95], [cx + rx * 0.1, cy + ry * 0.95]),
+        ...bez([cx + rx * 0.1, cy + ry * 0.95], [cx - rx * 0.6, cy + ry * 0.8], [cx - rx * 0.85, cy + ry * 0.2]),
+      ];
+      fill(body, shade(cx, cy, rx, ry, (nx, ny, x, y) => (s >= 2 && (x * 3 + y * 7) % 9 === 0 ? sh(c, 1.25) : ny > 0.45 ? belly : c)));
+      if (s === 0) guts(cx, cy, rx, ry);
+      outline(tg, 0.5);
+      T = tg + 1; ALPHA = 1;
+      if (s >= 1) {
+        // 다문 입: 위턱 선 + 아래턱에서 위로 솟은 송곳니
+        const lip = bez([cx + rx * 1.06, cy + ry * 0.12], [cx + rx * 0.8, cy + ry * 0.3], [cx + rx * 0.42, cy + ry * 0.2], 12);
+        lip.forEach(([x, y]) => put(x, y, 0x1a0e08));
+        if (s >= 2) lip.forEach(([x, y], i) => { if (i % 3 === 1 && i < lip.length - 2) { put(x, y - 1, 0xf4f0e0); if (i % 6 === 1) put(x, y - 2, 0xf4f0e0); } });
+        // 가슴지느러미
+        fill(bez([cx - rx * 0.05, cy + ry * 0.35], [cx - rx * 0.35, cy + ry * 0.75], [cx - rx * 0.1, cy + ry * 0.7]), sh(c, 1.1));
+        // 미끼: 이마에서 입 앞으로 휘어 나온 줄기 + 빛나는 끝
+        const reach = [0, 0.55, 0.85, 1][s];
+        const end = [cx + rx * (0.5 + 0.65 * reach), cy - ry * (0.95 + 0.55 * reach)];
+        bez([cx + rx * 0.45, cy - ry * 0.9], [cx + rx * 0.55, cy - ry * (0.95 + 1.2 * reach)], end, 12).forEach(([x, y]) => put(x, y, sh(c, 1.35)));
+        const lx = Math.round(end[0]), ly = Math.round(end[1]);
+        if (s >= 2) { ALPHA = 0.45; fill(ell(lx, ly, 2.6, 2.6, 14), 0xd8f08a); ALPHA = 1; fill(ell(lx, ly, 1.3, 1.3, 10), 0xfff27a); put(lx, ly, 0xffffff); }
+        else put(lx, ly, 0xd8d080);
+      }
+      eye(cx + rx * 0.6, cy - ry * 0.45, [2, 3, 3, 4][s], 0xd8c060);
+    },
+  },
+  '09_개복치': {
+    cell: [52, 84], bg: [0x2f7fa8, 0x14365e],
+    draw(cx, cy, s, tg) {
+      const k = [0.32, 0.5, 0.75, 1][s];
+      const c = [0xd8dce8, 0xb8bccc, 0xa4a6b8, 0x9a9caa][s];
+      ALPHA = 1; T = tg;
+      if (s <= 2) {
+        // 어린 개복치: 가시 돋친 공 → 동그란 몸(이전 시안 유지)
+        const rx = 18 * k, ry = 15 * k;
+        if (s <= 1) { const n = s === 0 ? 10 : 7, len = (s === 0 ? 0.7 : 0.4) * ry; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; fill([[cx + Math.cos(a - 0.25) * rx * 0.9, cy + Math.sin(a - 0.25) * ry * 0.9], [cx + Math.cos(a) * (rx + len), cy + Math.sin(a) * (ry + len)], [cx + Math.cos(a + 0.25) * rx * 0.9, cy + Math.sin(a + 0.25) * ry * 0.9]], sh(c, 0.9)); } }
+        else { fill([...bez([cx - rx * 0.35, cy - ry * 0.8], [cx - rx * 0.5, cy - ry * 1.4], [cx - rx * 0.2, cy - ry * 1.6]), ...bez([cx - rx * 0.2, cy - ry * 1.6], [cx + rx * 0.05, cy - ry * 1.2], [cx + rx * 0.05, cy - ry * 0.85])], sh(c, 0.9)); fill([...bez([cx - rx * 0.35, cy + ry * 0.8], [cx - rx * 0.5, cy + ry * 1.4], [cx - rx * 0.2, cy + ry * 1.6]), ...bez([cx - rx * 0.2, cy + ry * 1.6], [cx + rx * 0.05, cy + ry * 1.2], [cx + rx * 0.05, cy + ry * 0.85])], sh(c, 0.95)); }
+        fill(ell(cx, cy, rx, ry, 48), shade(cx, cy, rx, ry, (nx, ny, x, y) => (ny > 0.3 ? 0xe4e4ee : (x + y) % 7 === 0 && s >= 2 ? sh(c, 0.9) : c)));
+        hilite(cx, cy, rx, ry);
+        outline(tg);
+        T = tg + 1;
+        eye(cx + rx * 0.5, cy - ry * 0.25, [3, 4, 5][s], 0x7a8090);
+        return;
+      }
+      // 성체: 몸 뒤쪽이 잘린 듯 끝나는 납작한 몸. 위아래로 길고 뒤로 비스듬한 지느러미, 꼬리 대신 물결 모양 키부지느러미
+      const rx = 19, ry = 17;
+      const fin = (sign) => fill([
+        ...bez([cx - rx * 0.28, cy + sign * ry * 0.78], [cx - rx * 0.4, cy + sign * ry * 1.7], [cx - rx * 0.82, cy + sign * ry * 2.15]),
+        ...bez([cx - rx * 0.82, cy + sign * ry * 2.15], [cx - rx * 0.78, cy + sign * ry * 1.4], [cx - rx * 0.7, cy + sign * ry * 0.82]),
+      ], (x, y) => cel(Math.round(x + y * 0.5) % 3 === 0 ? sh(c, 0.85) : sh(c, 0.95), 0.5));
+      fin(-1); fin(1);
+      // 키부지느러미: 몸 뒤 끝을 따라 물결 무늬
+      const clavus = []; for (let i = 0; i <= 24; i++) { const t = i / 24, y = cy - ry * 0.85 + t * ry * 1.7; clavus.push([cx - rx * 0.78 - 2.5 - Math.abs(Math.sin(t * Math.PI * 5)) * 2.5, y]); }
+      fill([[cx - rx * 0.72, cy - ry * 0.88], ...clavus, [cx - rx * 0.72, cy + ry * 0.88]], (x, y) => (Math.round(y) % 3 === 0 ? sh(c, 0.8) : mix(c, 0xffffff, 0.15)));
+      // 몸통: 앞은 둥글고 등·배선은 거의 평평, 뒤는 세로로 끊긴다
+      const body = [
+        ...bez([cx - rx * 0.75, cy - ry * 0.9], [cx + rx * 0.2, cy - ry * 1.05], [cx + rx * 0.85, cy - ry * 0.45]),
+        ...bez([cx + rx * 0.85, cy - ry * 0.45], [cx + rx * 1.08, cy - ry * 0.05], [cx + rx * 0.98, cy + ry * 0.25]),
+        ...bez([cx + rx * 0.98, cy + ry * 0.25], [cx + rx * 0.7, cy + ry * 0.95], [cx - rx * 0.75, cy + ry * 0.9]),
+      ];
+      fill(body, shade(cx, cy, rx, ry, (nx, ny, x, y) => {
+        const blotch = ((x * 13 + y * 7) % 23 === 0) || ((x * 5 + y * 17) % 29 === 0);
+        if (ny > 0.35) return blotch ? 0xc8c8d2 : 0xdcdce6;
+        return blotch ? mix(c, 0xffffff, 0.3) : c;
+      }));
+      for (let x = Math.round(cx - rx * 0.4); x < cx + rx * 0.4; x++) put(x, Math.round(cy - ry * 0.78 + Math.abs(x - cx) * 0.08), 0xffffff);
+      outline(tg, 0.45);
+      T = tg + 1;
+      // 작은 가슴지느러미와 아가미 구멍
+      ALPHA = 0.8; fill(bez([cx + rx * 0.2, cy - ry * 0.05], [cx - rx * 0.05, cy + ry * 0.12], [cx + rx * 0.18, cy + ry * 0.2]), sh(c, 0.9)); ALPHA = 1;
+      put(cx + rx * 0.28, cy - ry * 0.02, 0x3a3a48); put(cx + rx * 0.28, cy + ry * 0.05, 0x3a3a48);
+      eye(cx + rx * 0.62, cy - ry * 0.2, 4, 0x7a8090);
+      // 부리 같은 작은 입
+      put(cx + rx * 1.0, cy + ry * 0.08, 0x404050); put(cx + rx * 0.97, cy + ry * 0.12, 0x404050);
+    },
+  },
+  '10_곰치': {
+    cell: [80, 24], bg: [0x2f7fa8, 0x14365e],
+    draw(cx, cy, s, tg) {
+      T = tg;
+      if (s === 0) {
+        // 렙토세팔루스: 투명한 버들잎 모양 유생, 머리는 작고 몸은 납작하고 넓다
+        ALPHA = 0.45;
+        const L = 26, Hh = 6;
+        const pts = []; for (let i = 0; i <= 30; i++) { const u = i / 30; pts.push([cx - L / 2 + u * L, cy - Hh * Math.sin(Math.PI * Math.min(1, u * 1.1))]); }
+        for (let i = 30; i >= 0; i--) { const u = i / 30; pts.push([cx - L / 2 + u * L, cy + Hh * Math.sin(Math.PI * Math.min(1, u * 1.1))]); }
+        fill(pts, (x, y) => (Math.round(x) % 3 === 0 ? 0xe0eef4 : 0xf0f8fc));
+        for (let x = cx - L / 2 + 2; x < cx + L / 2 - 2; x++) put(x, cy, 0xc8dce8, 0.7);
+        outline(tg, 0.6, 0.4);
+        T = tg + 1; ALPHA = 1;
+        eye(cx + L / 2 - 2, cy - 1, 2, 0);
+        return;
+      }
+      const k = [0, 0.6, 0.82, 1][s];
+      const L = Math.round(70 * k), c = [0, 0xe8f0f0, 0xa8b468, 0x6f7d2e][s];
+      ALPHA = s === 1 ? 0.5 : 1; // 실뱀장어처럼 아직 투명
+      const pts = []; for (let i = 0; i <= L; i++) { const u = i / L; pts.push([cx - L / 2 + i, cy + Math.sin(u * Math.PI * 2.2) * 3 * k * (1 - u * 0.6)]); }
+      const Hf = (u) => (u < 0.1 ? 1.5 + (u / 0.1) * 1.8 : u > 0.9 ? 3.3 - ((u - 0.9) / 0.1) * 0.8 : 3.3) * (s === 1 ? 0.6 : k);
+      pts.forEach(([x, y], i) => {
+        const u = i / L, h = Hf(u);
+        for (let dy = -Math.ceil(h); dy <= Math.ceil(h); dy++) { const r = (dy + h) / (2 * h); const spot = s >= 2 && (Math.round(x) * 5 + dy * 3) % 7 === 0; put(x, y + dy, cel(spot ? sh(c, 0.6) : r > 0.65 ? mix(c, 0xffffff, 0.3) : c, 0.62 - (r * 2 - 1) * 0.45)); }
+        if (s >= 2) put(x, y - Math.ceil(h) - 1, u > 0.15 ? sh(c, 1.1) : c);
+      });
+      outline(tg, 0.5);
+      T = tg + 1; ALPHA = 1;
+      const [hx, hy] = pts[L - 3];
+      eye(hx - 2, hy - 1, [0, 3, 4, 4][s], 0xc8c050);
+      if (s >= 2) { put(pts[L][0], pts[L][1] + 1, 0x2a1a10); put(pts[L - 1][0], pts[L - 1][1] + 1, 0x2a1a10); if (s === 3) put(pts[L - 1][0], pts[L - 1][1] + 2, 0xf4f0e0); }
+    },
+  },
+  '11_참다랑어': {
+    cell: [92, 36], bg: [0x4fa8d0, 0x1a4f80],
+    draw(cx, cy, s, tg) {
+      const k = [0.3, 0.5, 0.75, 1][s];
+      const rx = 32 * k, ry = 10 * k * (s === 0 ? 1.3 : 1); // 유생은 머리가 크다
+      genericFish(cx, cy, {
+        rx, ry, tailSize: 13 * k, fork: s >= 1, alpha: s === 0 ? 0.5 : 1, larva: s === 0, snout: s === 0 ? 0.45 : 0.62,
+        tailCol: s === 0 ? 0xdae6ee : 0x1f3d70, eyeSize: [3, 4, 5, 5][s], iris: 0x6a7a90,
+        bodyCol: (nx, ny, x) => {
+          if (s === 0) return 0xe4eef4;
+          if (ny > 0.05) return 0xdfe5ee;
+          const back = ny > -0.15 ? 0x3a6ea0 : 0x1f3d70;
+          if (s === 1) return Math.round(x) % 3 === 0 ? 0xd0dae6 : 0x4a80b0; // 어린 참다랑어의 세로 은빛 줄
+          if (s === 2) return Math.round(x) % 4 === 0 && ny > -0.5 ? 0x9ab4cc : back;
+          return back;
+        },
+        fins: s === 0 ? null : (x, y, rx2, ry2) => {
+          finPoly(bez([x - rx2 * 0.15, y - ry2 * 0.85], [x - rx2 * 0.05, y - ry2 * 1.9], [x + rx2 * 0.12, y - ry2 * 0.85]), 0x1f3d70);
+          if (s >= 2) { finPoly(bez([x - rx2 * 0.42, y - ry2 * 0.7], [x - rx2 * 0.38, y - ry2 * 1.5], [x - rx2 * 0.28, y - ry2 * 0.78]), 0xe0b030); finPoly(bez([x - rx2 * 0.42, y + ry2 * 0.7], [x - rx2 * 0.38, y + ry2 * 1.4], [x - rx2 * 0.28, y + ry2 * 0.72]), 0xe0b030); }
+        },
+        after: (x, y, rx2, ry2) => { if (s < 2) return; for (let i = 0; i < 6; i++) { put(x - rx2 * 0.5 - i * 2.4 * k, y - ry2 * 0.55 + i * 0.5, 0xf2c94c); put(x - rx2 * 0.5 - i * 2.4 * k, y + ry2 * 0.52 - i * 0.5, 0xf2c94c); } },
+      }, tg);
+    },
+  },
+  '12_청상아리': {
+    cell: [110, 52], bg: [0x4fa8d0, 0x1a4f80],
+    draw(cx, cy, s, tg) {
+      const k = [0.45, 0.6, 0.8, 1][s];
+      const rx = 28 * k, ry = 8.6 * k * [1.12, 1.07, 1.02, 1][s];
+      const back = [0x6a8cbf, 0x5a7fb4, 0x4a6fa8, 0x3a5f9a][s]; // 남색 금속빛(어릴수록 연함)
+      const belly = 0xf2f6f8;
+      ALPHA = 1; T = tg;
+      // 초승달 꼬리(위아래 거의 같은 길이) + 꼬리자루
+      const tx = cx - rx * 0.92;
+      fill([[tx + 2, cy - ry * 0.35], [tx - rx * 0.16, cy - ry * 1.3], [tx - rx * 0.34, cy - ry * 2.4], [tx - rx * 0.24, cy - ry * 1.15], [tx - rx * 0.15, cy],
+        [tx - rx * 0.23, cy + ry * 1.05], [tx - rx * 0.31, cy + ry * 2.0], [tx - rx * 0.14, cy + ry * 1.1], [tx + 2, cy + ry * 0.35]],
+        (x, y) => cel(back, 0.55 - (y - cy) / (ry * 6)));
+      // 큰 등지느러미: 뒤로 휘어 끝이 뾰족
+      fill([...bez([cx - rx * 0.28, cy - ry * 0.85], [cx - rx * 0.2, cy - ry * 1.8], [cx - rx * 0.32, cy - ry * 2.6]), ...bez([cx - rx * 0.32, cy - ry * 2.6], [cx - rx * 0.02, cy - ry * 1.6], [cx + rx * 0.12, cy - ry * 0.9])], (x, y) => cel(back, 0.6 - (y - cy) / (ry * 8)));
+      // 작은 2번째 등지느러미·뒷지느러미
+      fill([[cx - rx * 0.72, cy - ry * 0.6], [cx - rx * 0.78, cy - ry * 1.15], [cx - rx * 0.64, cy - ry * 0.65]], back);
+      fill([[cx - rx * 0.66, cy + ry * 0.6], [cx - rx * 0.72, cy + ry * 1.05], [cx - rx * 0.58, cy + ry * 0.62]], sh(back, 1.1));
+      // 낫 모양 가슴지느러미(앞쪽, 아래로 길게)
+      fill([[cx + rx * 0.32, cy + ry * 0.35], [cx + rx * 0.12, cy + ry * 1.3], [cx - rx * 0.1, cy + ry * 2.3], [cx - rx * 0.01, cy + ry * 1.3], [cx + rx * 0.14, cy + ry * 0.65]], (x, y) => cel(back, 0.6 - (y - cy) / (ry * 5)));
+      // 몸: 원뿔 주둥이, 앞쪽이 두껍고 뒤로 매끈하게 가늘어짐
+      const body = []; const bot = [];
+      for (let i = 0; i <= 50; i++) {
+        const u = -1 + i / 25;
+        let h = ry * Math.sqrt(Math.max(0, 1 - u * u));
+        if (u < 0) h *= 1 + u * 0.62; // 꼬리 쪽으로 가늘게
+        if (u > 0.45) h *= 1 - Math.pow((u - 0.45) / 0.55, 1.6) * 0.85; // 뾰족한 원뿔 주둥이
+        body.push([cx + u * rx, cy - h]);
+        bot.unshift([cx + u * rx, cy + h * (u > 0.4 ? 0.8 : 0.95)]);
+      }
+      fill([...body, ...bot], (x, y) => {
+        const u = (x - cx) / rx, line = cy + ry * (0.05 + Math.sin(u * 5) * 0.08);
+        const top = y < line;
+        const l = 0.62 - ((y - cy) / ry) * 0.45 + u * 0.1;
+        return cel(top ? back : belly, top ? l : l + 0.2);
+      });
+      // 등의 금속빛 반사 줄
+      for (let x = Math.round(cx - rx * 0.5); x < cx + rx * 0.35; x++) put(x, Math.round(cy - ry * 0.62 + Math.abs(x - cx) * 0.06), mix(back, 0xffffff, 0.55));
+      outline(tg, 0.4);
+      T = tg + 1;
+      // 아가미 5줄
+      const gn = s >= 2 ? 4 : 3; for (let g = 0; g < gn; g++) { const gx = Math.round(cx + rx * 0.36) - g * 2; bez([gx, cy - ry * 0.28], [gx - 1, cy + ry * 0.02], [gx, cy + ry * 0.32], 6).forEach(([x, y]) => put(x, y, sh(back, 0.6))); }
+      // 아래턱 선과 이빨(성장기부터)
+      const jaw = bez([cx + rx * 0.84, cy + ry * 0.22], [cx + rx * 0.72, cy + ry * 0.42], [cx + rx * 0.56, cy + ry * 0.4], 10);
+      jaw.forEach(([x, y]) => put(x, y, 0x1a1e28));
+      if (s >= 2) jaw.forEach(([x, y], i) => { if (i % 2 === 0 && i > 0 && i < jaw.length - 1) put(x, y + 1, 0xffffff); });
+      // 눈: 검은 눈 + 작은 반짝이, 위에 눈썹 그늘
+      const ex = Math.round(cx + rx * 0.62), ey = Math.round(cy - ry * 0.18);
+      for (let dy = 0; dy <= 1; dy++) for (let dx = 0; dx <= 1; dx++) put(ex + dx, ey + dy, 0x08080c);
+      put(ex + 1, ey, 0xd8e0e8);
+      for (let dx = -1; dx <= 2; dx++) put(ex + dx, ey - 1 - (dx >= 1 ? 1 : 0), sh(back, 0.5));
+      put(cx + rx * 0.9, cy - ry * 0.02, 0x1a1e28); // 콧구멍
+    },
+  },
+};
+
+// ---------- PNG ----------
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function chunk(type, data) { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); }
+function writePng(file, w, h, pixel) {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; for (let x = 0; x < w; x++) { const [r, g, b] = H2(pixel(x, y)); const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = r; raw[o + 1] = g; raw[o + 2] = b; } }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+}
+
+/** 투명 배경 PNG(RGBA) */
+function writePngRGBA(file, w, h, pixel) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 4 + 1)] = 0; for (let x = 0; x < w; x++) { const [c, a] = pixel(x, y); const [r, g, b] = H2(c); const o = y * (w * 4 + 1) + 1 + x * 4; raw[o] = r; raw[o + 1] = g; raw[o + 2] = b; raw[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255); } }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+}
+
+// 시안 파일 이름 → 게임 종 id(sim/species.ts와 같음)와 헤엄 2프레임 만드는 방법(tail = 꼬리 쪽을 1칸 올림, bottom = 아래쪽을 1칸 옆으로)
+const GAME = {
+  '01_흰동가리': ['clownfish', 'tail'], '02_정어리': ['sardine', 'tail'], '03_샛비늘치': ['lanternfish', 'tail'], '04_해마': ['seahorse', 'bottom'],
+  '05_고등어': ['mackerel', 'tail'], '06_쏠배감펭': ['lionfish', 'tail'], '07_문어': ['octopus', 'bottom'], '08_아귀': ['anglerfish', 'tail'],
+  '09_개복치': ['sunfish', 'tail'], '10_곰치': ['moray', 'tail'], '11_참다랑어': ['tuna', 'tail'], '12_청상아리': ['shark', 'tail'],
+};
+
+/** 지금 도화지에서 칠해진 부분만 1칸 여백을 두고 잘라 낸다 */
+function crop() {
+  let x0 = W, x1 = -1, y0 = HC, y1 = -1;
+  for (let y = 0; y < HC; y++) for (let x = 0; x < W; x++) if (alp[y * W + x] > 0.02) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  x0 -= 1; y0 -= 1; x1 += 1; y1 += 1;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const get = (x, y) => { const sx = x + x0, sy = y + y0; if (sx < 0 || sy < 0 || sx >= W || sy >= HC) return [0, 0]; const i = sy * W + sx; return [col[i], alp[i]]; };
+  return { w, h, get };
+}
+
+/** 헤엄 2번째 프레임: 꼬리 쪽(왼쪽 30%)을 1칸 위로, 또는 아래쪽 30%를 1칸 옆으로 비튼다 */
+function wagged(f, mode) {
+  return (x, y) => {
+    if (mode === 'tail') return x < f.w * 0.3 ? f.get(x, y + 1) : f.get(x, y);
+    return y > f.h * 0.7 ? f.get(x - 1, y) : f.get(x, y);
+  };
+}
+
+// ---------- 그리기 ----------
+fs.mkdirSync(OUT, { recursive: true });
+for (const [name, sp] of Object.entries(SPECIES)) {
+  const [cw, ch] = sp.cell;
+  canvas(cw * 4, ch);
+  for (let s = 0; s < 4; s++) sp.draw(cw * s + cw / 2, ch / 2, s, 10 + s * 10);
+  // 물색 배경 위에 합치고, 단계 사이에 칸 나눔 선
+  writePng(path.join(OUT, `${name}.png`), W * UPSCALE, HC * UPSCALE, (px, py) => {
+    const x = Math.floor(px / UPSCALE), y = Math.floor(py / UPSCALE), i = y * W + x;
+    let c = mix(mix(sp.bg[0], sp.bg[1], Math.round((y / HC) * 4) / 4), col[i], alp[i]);
+    if (x > 0 && x % cw === 0) c = sh(c, 0.75);
+    return c;
+  });
+  console.log('saved', name, `${W}x${HC} → x${UPSCALE}`);
+
+  // 게임용: 단계마다 따로 그려 잘라 내고 헤엄 2프레임을 가로로 붙여 저장
+  if (!GAME_OUT) continue;
+  fs.mkdirSync(GAME_OUT, { recursive: true });
+  const [id, wag] = GAME[name];
+  for (let s = 0; s < 4; s++) {
+    canvas(cw, ch);
+    sp.draw(cw / 2, ch / 2, s, 10);
+    const f = crop(), b = wagged(f, wag);
+    writePngRGBA(path.join(GAME_OUT, `${id}_${s}.png`), f.w * 2, f.h, (x, y) => (x < f.w ? f.get(x, y) : b(x - f.w, y)));
+  }
+  console.log('  game sprites', id);
+}

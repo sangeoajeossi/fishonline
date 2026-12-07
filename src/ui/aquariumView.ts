@@ -1,0 +1,69 @@
+// 아쿠아리움 화면: 컬렉션 물고기들이 산호초 픽셀 수조에서 헤엄치고, 산 장식이 놓이고, 머리 위에 이름이 뜬다.
+// 내 아쿠아리움과 다른 유저의 아쿠아리움(구경) 둘 다 이걸로 그린다.
+import { Application, Container, Sprite, Text } from 'pixi.js';
+import type { VariantId } from '../sim/types';
+import { FishSprite, type Rect } from './fishSprite';
+import { decorArt } from './pixel/decorArt';
+import { fishFrames, swimsLow } from './pixel/fishArt';
+import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
+
+/** 수조 픽셀 배율 */
+const SCALE = 2;
+/** 아쿠아리움 배경으로 쓸 구역(산호초) */
+const AQUARIUM_ZONE = 0;
+const OPEN_AREA: Rect = { x: 14, y: 16, w: TANK_W - 28, h: FLOOR_Y - 36 };
+const LOW_AREA: Rect = { x: 14, y: FLOOR_Y - 46, w: TANK_W - 28, h: 38 };
+
+export interface AquariumContents {
+  fish: readonly { speciesId: string; name: string; variant: VariantId }[];
+  /** 놓을 장식 id */
+  decor: readonly string[];
+  /** 이름표 색 */
+  tagColor: number;
+}
+
+export class AquariumView {
+  private app: Application | null = null;
+
+  /** host 안에 수조를 만들고 장식과 물고기를 띄운다 */
+  async open(host: HTMLElement, contents: AquariumContents): Promise<void> {
+    const app = new Application();
+    await app.init({ width: TANK_W * SCALE, height: TANK_H * SCALE, background: 0x050b14, antialias: false, roundPixels: true });
+    host.appendChild(app.canvas);
+    this.app = app;
+
+    const tank = new Container();
+    tank.scale.set(SCALE);
+    tank.addChild(new Sprite(tankArt(AQUARIUM_ZONE).background));
+    for (const id of contents.decor) {
+      const art = decorArt(id);
+      if (!art) continue;
+      const sprite = new Sprite(art.texture);
+      sprite.anchor.set(0.5, 1);
+      sprite.position.set(art.x, FLOOR_Y + 4);
+      tank.addChild(sprite);
+    }
+    const labels = new Container();
+    app.stage.addChild(tank, labels);
+
+    const items = contents.fish.map((f) => {
+      const sprite = new FishSprite(fishFrames(f.speciesId, 'adult', 'none', f.variant), swimsLow(f.speciesId) ? LOW_AREA : OPEN_AREA);
+      tank.addChild(sprite.view);
+      const label = new Text({ text: f.name, style: { fontSize: 12, fill: contents.tagColor, fontWeight: 'bold' } });
+      label.anchor.set(0.5, 1);
+      labels.addChild(label);
+      return { sprite, label };
+    });
+    app.ticker.add((t) => {
+      for (const { sprite, label } of items) {
+        sprite.update(t.deltaMS / 1000);
+        label.position.set(sprite.x * SCALE, (sprite.y - sprite.height / 2 - 1) * SCALE);
+      }
+    });
+  }
+
+  close(): void {
+    this.app?.destroy(true, { children: true });
+    this.app = null;
+  }
+}

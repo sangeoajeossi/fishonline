@@ -1,0 +1,93 @@
+// 시작점: 게임 진행(GameSession)을 불러오고 화면 조각들을 연결한다.
+import './style.css';
+import { GameSession } from './game/session';
+import { tagColor } from './game/shop';
+import { buildAlbumContent } from './ui/albumView';
+import { buildDexContent } from './ui/dexView';
+import { buildDigestContent } from './ui/digestView';
+import { FishInfoBar } from './ui/fishInfoBar';
+import { FishPanel } from './ui/fishPanel';
+import { ForecastBanner } from './ui/forecastBanner';
+import { buildFriendsContent } from './ui/friendsView';
+import { buildLifeCard, buildLifeCardList } from './ui/lifeCardView';
+import { NewsFeed } from './ui/newsFeed';
+import { el, openModal, toast } from './ui/overlay';
+import { buildMoveContent } from './ui/moveView';
+import { Notifier } from './ui/notifier';
+import { loadFishSprites } from './ui/pixel/fishArt';
+import { buildShopContent } from './ui/shopView';
+import { TankView } from './ui/tankView';
+import { TopBar } from './ui/topBar';
+import { openMyAquarium } from './ui/visitView';
+
+function mustGet(id: string): HTMLElement {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`#${id} 없음`);
+  return node;
+}
+
+async function main(): Promise<void> {
+  await loadFishSprites(); // 물고기 그림 파일을 다 불러온 뒤에 어항을 그린다
+  const session = GameSession.load();
+  const infoBar = new FishInfoBar(mustGet('fishinfo'), session);
+  const sea = new TankView((fishId) => infoBar.show(fishId));
+  await sea.init(mustGet('sea'));
+  const panel = new FishPanel(mustGet('panel'), session, (fishId) => {
+    const card = session.state.lifeCards.find((c) => c.fishId === fishId);
+    if (card) openModal('일생 카드', buildLifeCard(card, session));
+  });
+  const feed = new NewsFeed(mustGet('feed'), session);
+  const forecast = new ForecastBanner(mustGet('forecast'), session);
+  const notifier = new Notifier(session);
+
+  const topBar = new TopBar(mustGet('topbar'), session, {
+    openDex: () => openModal('도감', buildDexContent(session.state)),
+    openLifeCards: () => openModal('일생 기록', buildLifeCardList(session)),
+    openAlbum: () => openModal('앨범', buildAlbumContent(session)),
+    openShop: () => openModal('상점', buildShopContent(session)),
+    openMove: () => {
+      const wrap = el('div');
+      const close = openModal('이사', wrap);
+      wrap.append(buildMoveContent(session, close));
+    },
+    openAquarium: () => openMyAquarium(session),
+    openFriends: () => openModal('친구', buildFriendsContent(session)),
+    notifyOn: () => notifier.enabled,
+    toggleNotify: async () => {
+      if (notifier.enabled) {
+        notifier.turnOff();
+        return false;
+      }
+      const on = await notifier.turnOn();
+      toast(on ? '알림을 켰어요. 탭을 열어 둔 동안 예보와 부화를 알려 드려요' : '이 브라우저에서 알림이 막혀 있어요');
+      return on;
+    },
+    reset: () => {
+      if (!confirm('저장을 지우고 처음부터 시작할까요?')) return;
+      session.reset();
+      location.reload();
+    },
+  });
+
+  const renderAll = () => {
+    topBar.render();
+    sea.sync(session.state, tagColor(session.profile));
+    panel.render();
+    feed.render();
+    forecast.render();
+  };
+  session.onChange(renderAll);
+  session.onDigest((digest, news) => {
+    feed.markSeen();
+    renderAll();
+    openModal('자리를 비운 동안', buildDigestContent(session, digest, news));
+  });
+  // 보고 있는 동안 생긴 다른 유저 소식은 알림으로
+  session.onNews((news) => news.forEach((line) => toast(line)));
+
+  renderAll();
+  session.start();
+  if (session.attendanceReward > 0) toast(`출석 보상 +${session.attendanceReward}P`);
+}
+
+void main();

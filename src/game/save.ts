@@ -1,0 +1,72 @@
+// 바다와 유저 정보를 브라우저(localStorage)에 저장하고 불러온다.
+import type { LogEvent, VariantId, World } from '../sim/types';
+import { WORLD_VERSION } from '../sim/world';
+
+const SAVE_KEY = 'fishonline.save.v1';
+
+/** 바다 밖의 유저 정보(서버로 가면 유저 테이블이 될 부분) */
+export interface PlayerMeta {
+  points: number;
+  /** 마지막으로 바다 시간을 맞춘 현실 시각(ms) */
+  lastRealTime: number;
+  /** 유저가 마지막으로 로그를 확인한 바다 시각(tick) */
+  lastSeenTick: number;
+  /** 마지막 출석 날짜(YYYY-MM-DD) */
+  lastAttendanceDate: string;
+  /** 앨범에 담은 사진 */
+  album: PhotoEntry[];
+  /** 월 패스가 끝나는 현실 시각(ms). 없으면 0 */
+  passUntil: number;
+  /** 산 상품 id(장식·이름표) */
+  owned: string[];
+  /** 쓰고 있는 이름표 상품 id. 기본이면 빈 문자열 */
+  activeTag: string;
+  /** 내 아쿠아리움이 받은 좋아요 */
+  likes: number;
+  /** 내가 좋아요를 누른 주인 이름 → 누른 바다 날짜 */
+  likesGiven: Record<string, number>;
+  /** 조개를 보낸 기록(일생 카드 물고기 id:상대 물고기 id) */
+  shellsSent: string[];
+  /** 답례를 기다리는 조개를 받은 주인 이름 */
+  shellsPending: string[];
+  /** 가짜 유저 반응을 마지막으로 계산한 바다 날짜 */
+  lastSocialDay: number;
+  /** 아직 유저에게 안 보여 준 소식 */
+  socialNews: string[];
+  /** 내 아쿠아리움에 건 사진 액자(앨범 사진의 복사본) */
+  frames: PhotoEntry[];
+  /** 브라우저 알림을 켰는지 */
+  notify: boolean;
+}
+
+/** 앨범 사진 한 장: 사건과, 물고기가 사라져도 남게 복사해 둔 이름·종·색 변이 */
+export interface PhotoEntry {
+  event: LogEvent;
+  name: string;
+  speciesId: string;
+  variant: VariantId;
+}
+
+export interface SaveData {
+  world: World;
+  meta: PlayerMeta;
+}
+
+export function loadSave(): SaveData | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as SaveData;
+    return data.world?.version === WORLD_VERSION ? data : null; // 형식이 바뀐 옛 저장은 버린다
+  } catch {
+    return null;
+  }
+}
+
+export function writeSave(data: SaveData): void {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+}
+
+export function clearSave(): void {
+  localStorage.removeItem(SAVE_KEY);
+}
