@@ -4,6 +4,7 @@ import type { GameSession } from '../game/session';
 import { ownedDecor, tagColor } from '../game/shop';
 import { canLike, ownerAquarium } from '../game/social';
 import { AquariumView } from './aquariumView';
+import { addFullscreenButton } from './fullscreen';
 import { el, openModal, toast } from './overlay';
 import { buildPhoto } from './photoView';
 
@@ -27,6 +28,7 @@ function appendSections(wrap: HTMLElement, session: GameSession, ownerName: stri
 export function openMyAquarium(session: GameSession): void {
   const view = new AquariumView();
   const host = el('div', 'aquarium-host');
+  addFullscreenButton(host); // 아쿠아리움 ⛶. 창을 닫으면 host가 빠지며 브라우저 전체화면도 풀린다
   const list = session.state.aquarium;
   const wrap = el('div');
   const info = list.length > 0 ? `컬렉션 ${list.length}마리 · ❤ 받은 좋아요 ${session.profile.likes}개` : '아직 데려온 물고기가 없어요. 바다에서 성체까지 키워 보세요.';
@@ -55,6 +57,7 @@ export function openVisit(session: GameSession, ownerName: string): void {
   const aquarium = ownerAquarium(ownerName);
   const view = new AquariumView();
   const host = el('div', 'aquarium-host');
+  addFullscreenButton(host); // 아쿠아리움 ⛶. 창을 닫으면 host가 빠지며 브라우저 전체화면도 풀린다
   const wrap = el('div');
   const row = el('div', 'visit-row');
   let likes = aquarium.likes;

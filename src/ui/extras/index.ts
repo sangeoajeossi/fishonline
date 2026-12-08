@@ -1,5 +1,6 @@
 // 덧붙인 기능의 화면을 켜진 것만 붙인다. 스위치는 src/features.ts. 기능을 지울 땐 그 줄과 그 파일을 지운다.
 import { FEATURES } from '../../features';
+import { mountActionCues } from './actionCues';
 import { mountAmbience } from './ambience';
 import { mountChatter } from './chatter';
 import type { ExtrasDeps } from './deps';
@@ -23,4 +24,5 @@ export function mountExtras(deps: ExtrasDeps): void {
   if (FEATURES.follow) mountFollow(deps); // 8
   if (FEATURES.guestbook) mountGuestbook(); // 9
   if (FEATURES.ambience) mountAmbience(deps); // 10
+  if (FEATURES.actionCues) mountActionCues(deps); // 11
 }

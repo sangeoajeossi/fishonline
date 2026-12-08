@@ -5,10 +5,13 @@ import { availableLessons, getLesson, LESSON_GOAL, tricksOf, type TrickId } from
 import { el } from '../overlay';
 import type { ExtrasDeps } from './deps';
 import type { TankView } from '../tankView';
+import type { FloatTexts } from './floatText';
 
 /** 재주 몸짓 사이 간격(초): 최소 + 0~범위 */
 const TRICK_GAP_MIN = 5;
 const TRICK_GAP_RANGE = 6;
+/** 재주를 할 때 머리 위에 잠깐 뜨는 말(무슨 몸짓인지 알아보게: 없으면 콩콩은 「꼬리에 비빔」, 빙글은 「좌우로 떨림」처럼 보임) */
+const TRICK_WORDS: Record<TrickId, string> = { hop: '콩콩♪', spin: '빙글~', bubble: '뽀글' };
 
 export function mountLessons(deps: ExtrasDeps): void {
   const { session, panel } = deps;
@@ -45,12 +48,13 @@ export function mountLessons(deps: ExtrasDeps): void {
     if (taught.length > 0) box.append(el('div', 'taught-line', `🎓 배운 것: ${taught.join(' · ')}`));
     return box.childElementCount > 0 ? box : null;
   });
-  new TrickShow(deps.tank);
+  new TrickShow(deps.tank, deps.floats);
 }
 
 /** 재주를 배운 물고기가 어항에서 가끔 몸짓을 한다. 거품 불기는 입 앞에서 작은 거품이 올라간다 */
 class TrickShow {
   private readonly tank: TankView;
+  private readonly floats: FloatTexts;
   private readonly bubbles: { x: number; y: number; age: number }[] = [];
   private readonly g = new Graphics();
   /** 다음 몸짓 시각(현실 시계 ms) */
@@ -62,8 +66,9 @@ class TrickShow {
     bubble: (id) => this.blow(id),
   };
 
-  constructor(tank: TankView) {
+  constructor(tank: TankView, floats: FloatTexts) {
     this.tank = tank;
+    this.floats = floats;
     tank.pixelLayer.addChild(this.g);
     tank.onFrame((dt) => this.update(dt));
   }
@@ -88,6 +93,8 @@ class TrickShow {
     const tricks = tricksOf(fish);
     const trick = tricks[Math.floor(Math.random() * tricks.length)];
     this.actions[trick](fish.id);
+    const head = this.tank.fishHeadOnScreen(fish.id);
+    if (head) this.floats.show(head[0], head[1] - 4, TRICK_WORDS[trick], 0xbfe9ff);
   }
 
   private blow(fishId: number): void {

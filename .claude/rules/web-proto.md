@@ -11,3 +11,5 @@ paths:
 - 종류마다 동작이 다른 것을 더함 > `if`로 가르지 말고 표에 항목만 추가한다: 예보 `sim/forecasts.ts`의 `KINDS`, 갈림길 `sim/crossroads.ts`의 `CROSSROADS`, 버릇 `sim/traits.ts`의 `TRAITS`.
 - 어항에서 몇 초마다 일어나는 연출 > 간격은 `performance.now()`로 잰다. Pixi 프레임 시간(dt) 누적은 화면이 느리면 몇 배로 늘어진다.
 - 폰 화면을 고침 > `src/style.css` 맨 아래 `@media (max-width: 760px), (max-height: 520px)` 한 덩이 안에서만 고친다. 데스크톱 배치는 건드리지 않는다.
+- Pixi 앱을 지움 > `app.destroy(true)` 금지. 첫 인자 `true`는 공용 자원(배치 풀)까지 지워 다른 Pixi 앱(바다 어항)이 검게 멈춘다. `ui/aquariumView.ts`의 `destroyApp`처럼 `{ removeView: true }`만 준다.
+- Pixi 캔버스 상자 크기를 CSS로 바꿈(전체화면 등) > `resizeTo`는 창 크기 변경만 따라간다. `ui/tankView.ts`의 `init`처럼 `ResizeObserver`에서 `app.resize()`를 부른다.

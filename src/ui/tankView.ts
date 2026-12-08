@@ -2,7 +2,7 @@
 // 무리 물고기는 한 덩어리로, 단짝은 곁을 따라 헤엄치게 하고, 거품·빛줄기·해초 흔들림·밤·예보 테두리·구경거리(고래상어·야광·대번식)와,
 // 픽셀과 따로 선명한 글자(이름·이름표·예보 시간)를 그린다.
 import { Application, Container, Graphics, Sprite, Text, TextureSource } from 'pixi.js';
-import { isEgg, refOf, stageOf } from '../sim/body';
+import { isAdultChoicePending, isEgg, refOf, stageOf } from '../sim/body';
 import { isThreat } from '../sim/forecasts';
 import { isRival } from '../sim/rivals';
 import { schoolOf } from '../sim/schools';
@@ -46,10 +46,16 @@ const PARTICLE_TINT: Partial<Record<ForecastKindId, { color: number; alpha: numb
   bloom: { color: 0xc6f59a, alpha: 0.9 },
   glow: { color: 0x7df9ff, alpha: 1 },
 };
-/** 무리 안 옆자리 간격 = 몸 너비 × 이 값(1보다 조금 작아 코끝·꼬리가 살짝 겹침) */
-const SCHOOL_GAP_X = 0.9;
-/** 무리 안 윗줄·아랫줄 간격 = 몸 높이 × 이 값(줄마다 반 칸 엇갈리니 위아래로 살짝 겹쳐도 몸이 다 가려지지 않음) */
-const SCHOOL_GAP_Y = 0.75;
+/** 무리 안 옆자리 간격 = 몸 너비 × 이 값(코끝과 앞 물고기 꼬리 사이가 조금 떨어지게) */
+const SCHOOL_GAP_X = 1.3;
+/** 무리 안 윗줄·아랫줄 간격 = 몸 높이 × 이 값(위아래 줄이 겹치지 않게) */
+const SCHOOL_GAP_Y = 1.1;
+/** 돌진할 상대가 없거나 달아날 때 가는 거리(점) */
+const DASH_REACH = 26;
+/** 고를 것(성체 선택·갈림길)이 떠 있는 내 물고기 이름표 색 */
+const CHOICE_TAG_COLOR = 0xf2d04b;
+/** 단짝 뒤 자리: 두 몸 너비 합 × 이 값만큼 꼬리 쪽 뒤에 */
+const BUDDY_GAP = 0.6;
 
 interface Formation {
   /** 무리 중심에서 각 자리까지의 거리(물고기 id 순서) */
@@ -151,6 +157,26 @@ export class TankView {
   }
   /** 그 물고기가 재주 몸짓을 한 번 한다 */
   emote(fishId: number, kind: Emote): void { this.tracked.get(fishId)?.sprite.emote(kind); }
+  /**
+   * 그 물고기가 짧게 돌진한다(행동 연출 기능 11). target이 있으면 그 물고기 쪽으로(away면 그 반대쪽으로),
+   * 없으면 바라보는 쪽 앞으로. 그 물고기가 어항에 없으면 아무것도 안 한다
+   */
+  dash(fishId: number, targetId: number | null, away = false): void {
+    const me = this.tracked.get(fishId)?.sprite;
+    if (!me) return;
+    const other = targetId === null ? undefined : this.tracked.get(targetId)?.sprite;
+    let dirX = me.heading as number;
+    let dirY = 0;
+    if (other) {
+      const len = Math.hypot(other.x - me.x, other.y - me.y) || 1;
+      dirX = (other.x - me.x) / len;
+      dirY = (other.y - me.y) / len;
+    }
+    if (away) { dirX = -dirX; dirY = -dirY; }
+    // 상대 쪽으로 갈 땐 상대 몸 바로 앞까지만, 그 밖엔 일정 거리만
+    const reach = other && !away ? Math.max(4, Math.hypot(other.x - me.x, other.y - me.y) - other.width / 2) : DASH_REACH;
+    me.dash(me.x + dirX * reach, me.y + dirY * reach);
+  }
   /** 점 좌표 → 화면 좌표 */
   pointOnScreen(x: number, y: number): [number, number] { return this.toScreen(x, y); }
 
@@ -169,7 +195,8 @@ export class TankView {
     for (let i = 0; i < PARTICLES; i++) this.drops.push({ x: Math.random() * TANK_W, y: Math.random() * TANK_H, v: 4 + Math.random() * 8 });
 
     this.layout();
-    new ResizeObserver(() => requestAnimationFrame(() => this.layout())).observe(host);
+    // host 크기가 바뀌면(전체화면 ⛶ 등) 캔버스를 host 크기로 다시 맞추고 배율을 잡는다. Pixi의 resizeTo는 창 크기 변경만 따라가서 직접 부른다
+    new ResizeObserver(() => requestAnimationFrame(() => { this.app.resize(); this.layout(); })).observe(host);
     this.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
   }
 
@@ -223,9 +250,13 @@ export class TankView {
     this.drawStatic(world);
   }
 
-  /** 머리 위 이름: 내 물고기는 이름(이름표 색), 그 밖엔 기능이 정한 이름(☆지켜보기 등)이 먼저, 없으면 친구 물고기는 ★주인 */
+  /** 머리 위 이름: 내 물고기는 이름(이름표 색, 고를 것이 떠 있으면 노란 「❓ 이름」), 그 밖엔 기능이 정한 이름(☆지켜보기 등)이 먼저, 없으면 친구 물고기는 ★주인 */
   private labelOf(fish: Fish, tagColor: number): FishLabel | null {
-    if (fish.owner === 'player') return { text: fish.name, color: tagColor };
+    if (fish.owner === 'player') {
+      // 선택지가 떴다는 걸 어항에서 바로 알게 머리 위에 ❓
+      const waiting = isAdultChoicePending(fish) || !!fish.pendingChoice;
+      return waiting ? { text: `❓ ${fish.name}`, color: CHOICE_TAG_COLOR } : { text: fish.name, color: tagColor };
+    }
     for (const provider of this.labelProviders) {
       const label = provider(fish);
       if (label) return label;
@@ -270,14 +301,14 @@ export class TankView {
     sprite.follow(anchor, slot.x, slot.y);
   }
 
-  /** 단짝이 있는 내 물고기는(무리에 낀 게 아니면) 단짝의 뒤쪽 아래에 붙어 따라다니게 한다 */
+  /** 단짝이 있는 내 물고기는(무리에 낀 게 아니면) 단짝의 꼬리 쪽 뒤 아래에서 따라다니게 한다(단짝이 돌면 자리도 꼬리 쪽으로 뒤집힘) */
   private syncBuddies(world: Readonly<World>): void {
     for (const fish of world.fish) {
       if (fish.owner !== 'player' || !fish.alive || !fish.buddy || schoolOf(world, fish).length > 0) continue;
       const me = this.tracked.get(fish.id);
       const partner = this.tracked.get(fish.buddy.ref.id);
       if (!me || !partner) continue;
-      me.sprite.follow(partner.sprite, -(partner.sprite.width + me.sprite.width) * 0.35, partner.sprite.height / 2 + 2);
+      me.sprite.follow(partner.sprite, -(partner.sprite.width + me.sprite.width) * BUDDY_GAP, partner.sprite.height / 2 + 2);
     }
   }
 

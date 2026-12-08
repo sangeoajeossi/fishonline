@@ -274,6 +274,8 @@ export interface LogEvent {
   rival?: boolean;
   /** 갈림길 사건 id */
   choiceId?: string;
+  /** 갈림길에서 과감한 쪽을 골랐는지(선택 사진에서 소품 쪽에 다가간 모습으로 그림). 옛 로그엔 없음 */
+  bold?: boolean;
   /** 갈림길 결과 문장, 무리를 떠난 이유 문장, 배운 과목 id(lesson), 주운 보물 id(found) */
   outcome?: string;
   /** 단계가 바뀌었을 때 새 단계 */

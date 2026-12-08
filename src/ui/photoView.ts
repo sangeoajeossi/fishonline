@@ -1,8 +1,10 @@
 // 사건 한 건을 픽셀 사진 한 컷으로 그린다: 그 구역 배경 위에, 사건 종류에 맞게 물고기를 배치한다.
 // 사건 종류마다 장면이 달라서 종류별 장면 함수를 표로 고른다.
+import { isPinned } from '../game/album';
+import type { GameSession } from '../game/session';
 import type { ForecastKindId, LogEvent, LogType, Stage, VariantId } from '../sim/types';
 import { getZone, isNightAt } from '../sim/zones';
-import { el } from './overlay';
+import { el, toast } from './overlay';
 import { eggCanvas, fishCanvas, type Outline } from './pixel/fishArt';
 import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 import { whaleCanvas } from './pixel/whaleArt';
@@ -228,10 +230,106 @@ const found = (s: Scene) => {
   dot(s.ctx, 86, FLOOR - 1, '#fff6a8');
 };
 
+// ── 갈림길 선택 사진: 갈림길마다 오른쪽에 소품을 그리고, 과감하게 골랐으면 내 물고기를 소품 바로 앞에(소품 쪽을 보게),
+// 아니면 왼쪽 멀리서 돌아선 모습으로 그린다. 갈림길 id → 소품 그리기 ──
+const PROP_X = 102;
+
+/** 갈림길 소품 없이 쓰는 이름 모를 물고기 실루엣(단짝 후보 등) */
+function ghostFish(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(cx - 5, cy - 2, 9, 5);
+  ctx.fillRect(cx - 4, cy - 3, 6, 7);
+  ctx.fillRect(cx + 4, cy - 1, 1, 3);
+  ctx.fillRect(cx - 8, cy - 3, 3, 2);
+  ctx.fillRect(cx - 8, cy + 2, 3, 2);
+  dot(ctx, cx + 2, cy - 1, '#0b1a2a');
+}
+
+const CHOICE_PROPS: Record<string, (s: Scene) => void> = {
+  // 어두운 동굴 입구
+  cave: ({ ctx }) => {
+    ctx.fillStyle = '#2c3a48';
+    ctx.beginPath(); ctx.ellipse(PROP_X, FLOOR, 22, 20, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#04080f';
+    ctx.beginPath(); ctx.ellipse(PROP_X, FLOOR, 15, 14, 0, Math.PI, 0); ctx.fill();
+  },
+  // 오른쪽에서 흘러오는 다친 물고기 냄새 줄기
+  scent: ({ ctx }) => {
+    for (let line = 0; line < 2; line++) {
+      for (let i = 0; i < 14; i++) dot(ctx, 126 - i * 3, 28 + line * 10 + Math.sin(i * 0.9 + line) * 3, 'rgba(255,130,130,0.85)');
+    }
+  },
+  // 같은 종 무리
+  school: (s) => {
+    for (const [x, y] of [[98, 26], [112, 33], [99, 42], [114, 47]] as const) put(s.ctx, s.mate, x, y);
+  },
+  // 어둠 속에서 흔들리는 빛(아귀의 미끼)
+  lure: ({ ctx }) => {
+    ctx.fillStyle = 'rgba(0,0,10,0.55)'; // 어둠 속 장면이라 사진 전체를 어둡게
+    ctx.fillRect(0, 0, PW, PH);
+    for (let i = 0; i < 10; i++) dot(ctx, PROP_X + 10 - i, 30 - Math.round(Math.sin(i / 3) * 4) - i, 'rgba(150,150,170,0.8)');
+    ctx.fillStyle = 'rgba(255,248,170,0.25)'; ctx.fillRect(PROP_X - 4, 26, 9, 9);
+    ctx.fillStyle = 'rgba(255,248,170,0.6)'; ctx.fillRect(PROP_X - 2, 28, 5, 5);
+    dot(ctx, PROP_X, 30, '#ffffff');
+  },
+  // 곁을 맴도는 다른 종 물고기
+  buddy: ({ ctx }) => {
+    ghostFish(ctx, PROP_X, 34, '#8fb8d8');
+    sparkles(ctx, PROP_X, 34, 9);
+  },
+  // 살랑이는 말미잘 숲
+  anemone: ({ ctx }) => {
+    for (let j = 0; j < 7; j++) {
+      const x0 = 88 + j * 5;
+      for (let k = 0; k < 12; k++) dot(ctx, x0 + Math.round(Math.sin(k * 0.6 + j) * 1.5), FLOOR - 1 - k * 1.5, j % 2 ? '#ff7fb0' : '#ffb3d1');
+    }
+  },
+  // 공처럼 소용돌이치는 작은 물고기 떼
+  baitball: ({ ctx }) => {
+    for (let i = 0; i < 36; i++) {
+      const a = i * 0.7, r = 6 + ((i * 7) % 7);
+      dot(ctx, PROP_X + Math.cos(a) * r, 30 + Math.sin(a) * r * 0.8, i % 3 ? '#cfe3f0' : '#ffffff');
+    }
+  },
+  // 해초 사이 낡은 그물
+  net: ({ ctx }) => {
+    ctx.fillStyle = 'rgba(210,198,150,0.75)';
+    for (let x = 86; x < PW; x += 6) ctx.fillRect(x, 10, 1, FLOOR - 10);
+    for (let y = 12; y < FLOOR; y += 6) ctx.fillRect(86, y, PW - 86, 1);
+  },
+  // 절벽 틈에서 솟는 따뜻한 물
+  vent: ({ ctx }) => {
+    ctx.fillStyle = '#2a2f36'; ctx.fillRect(PROP_X - 5, FLOOR - 10, 10, 10);
+    ctx.fillStyle = '#ff9a4a'; ctx.fillRect(PROP_X - 2, FLOOR - 11, 4, 1);
+    bubbles(ctx, PROP_X, FLOOR - 14);
+    bubbles(ctx, PROP_X + 3, FLOOR - 24);
+  },
+  // 바닥의 커다란 고래 뼈
+  whalefall: ({ ctx }) => {
+    ctx.fillStyle = '#e8e2d0';
+    ctx.fillRect(84, FLOOR - 3, 40, 2);
+    for (let i = 0; i < 6; i++) ctx.fillRect(87 + i * 7, FLOOR - 13 + Math.abs(i - 2.5), 2, 11 - Math.abs(i - 2.5));
+  },
+  // 협곡 아래로 흘러내리는 차가운 물살
+  current: ({ ctx }) => {
+    ctx.fillStyle = 'rgba(200,240,255,0.6)';
+    for (let i = 0; i < 9; i++) ctx.fillRect(84 + ((i * 13) % 30), 8 + i * 6, 10 + (i % 3) * 5, 1);
+  },
+};
+
+/** 갈림길 선택 장면: 소품 + 다가간(과감) / 돌아선(조심) 내 물고기. 표에 없는 갈림길이면 혼자 있는 모습 */
+const choice = (s: Scene) => {
+  const prop = CHOICE_PROPS[s.e.choiceId ?? ''];
+  if (!prop) { solo(s); return; }
+  prop(s);
+  if (s.e.bold) put(s.ctx, s.me, 74, 38);
+  else put(s.ctx, s.me, 30, 40, true);
+};
+
 // 사건 종류 → 장면
 const SCENES: Record<LogType, (s: Scene) => void> = {
   hatch, stage: grew, adult: grew, eaten, escaped: chased, hunted: chasing, chaseFailed: chasing, rival: faceOff, firstMeet: faceOff,
-  dangerNear: nearby, laidEgg, moved: solo, crossroad: question, choice: solo, forecastArrive: packArrives, forecastPass: packLeaves,
+  dangerNear: nearby, laidEgg, moved: solo, crossroad: question, choice, forecastArrive: packArrives, forecastPass: packLeaves,
   schoolJoin: school, schoolLeft: leftSchool, schoolSaved: school,
   trait: grew, buddyJoin: together, buddyDay: together, buddyLeft: buddyGone, aftermath: otherOnly, spectacle,
   lesson: grew, found,
@@ -263,6 +361,19 @@ export function buildPhoto(e: LogEvent, subject: PhotoSubject): HTMLCanvasElemen
   if (dark > 0) { ctx.fillStyle = `rgba(0,6,20,${dark})`; ctx.fillRect(0, 0, PW, PH); }
   if (e.kind) AFTER_DARK[e.kind]?.(ctx, e);
   return canvas;
+}
+
+/** 사진 아래 「앨범에 담기」 버튼. 담으면 "담았어요"로 바뀐다(요약 창·갈림길 선택 사진이 같이 씀) */
+export function pinButton(session: GameSession, e: LogEvent): HTMLElement {
+  const btn = el('button', 'btn small-btn', '📌 앨범에 담기');
+  const markDone = () => { btn.textContent = '✔ 앨범에 담았어요'; btn.disabled = true; };
+  if (isPinned(session.profile, e)) markDone();
+  btn.addEventListener('click', () => {
+    const result = session.pinPhoto(e);
+    if (result === 'full') toast('앨범이 가득 찼어요. 📷 앨범에서 사진을 빼거나 월 패스로 칸을 늘려요');
+    else markDone();
+  });
+  return btn;
 }
 
 /** 사진 + 설명 한 줄(+ 아래에 붙일 버튼) 카드 */

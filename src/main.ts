@@ -7,6 +7,7 @@ import { buildDexContent } from './ui/dexView';
 import { buildDigestContent } from './ui/digestView';
 import { FishInfoBar } from './ui/fishInfoBar';
 import { FishPanel } from './ui/fishPanel';
+import { addFullscreenButton } from './ui/fullscreen';
 import { ForecastBanner } from './ui/forecastBanner';
 import { buildFriendsContent } from './ui/friendsView';
 import { buildLifeCard, buildLifeCardList } from './ui/lifeCardView';
@@ -33,7 +34,9 @@ async function main(): Promise<void> {
   const session = GameSession.load();
   const infoBar = new FishInfoBar(mustGet('fishinfo'), session);
   const sea = new TankView((fishId) => infoBar.show(fishId));
-  await sea.init(mustGet('sea'));
+  const seaHost = mustGet('sea');
+  await sea.init(seaHost);
+  addFullscreenButton(seaHost); // 바다 어항 구석의 ⛶: 누르면 화면 가득. TankView가 host 크기에 맞춰 다시 그린다
   const panel = new FishPanel(mustGet('panel'), session, (fishId) => {
     const card = session.state.lifeCards.find((c) => c.fishId === fishId);
     if (card) openModal('일생 카드', buildLifeCard(card, session));

@@ -1,15 +1,13 @@
 // "자리를 비운 동안" 요약 창의 내용을 만든다: 내레이션 한 줄, 다른 유저 소식, 예보, 물고기별 사건 사진(앨범에 담기 버튼), 일생 카드, 기다리는 갈림길.
-import { isPinned } from '../game/album';
 import type { GameSession } from '../game/session';
 import { isEgg } from '../sim/body';
 import type { Digest, FishDigest } from '../sim/digest';
 import { getSpecies } from '../sim/species';
-import type { LogEvent } from '../sim/types';
 import { forecastClass } from './forecastBanner';
 import { buildLifeCard } from './lifeCardView';
 import { narrate } from './narration';
-import { el, toast } from './overlay';
-import { buildPhotoCard, type PhotoSubject } from './photoView';
+import { el } from './overlay';
+import { buildPhotoCard, pinButton, type PhotoSubject } from './photoView';
 import { dayLabel, findFishRef, forecastText, pendingPrompt } from './text';
 
 /** 덧붙인 기능이 요약 창에 끼워 넣을 칸(지켜보는 물고기 소식·마중 등). 없으면 null */
@@ -53,19 +51,6 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
     root.append(box);
   }
   return root;
-}
-
-/** 사진 아래 「앨범에 담기」 버튼. 담으면 "담았어요"로 바뀐다 */
-function pinButton(session: GameSession, e: LogEvent): HTMLElement {
-  const btn = el('button', 'btn small-btn', '📌 앨범에 담기');
-  const markDone = () => { btn.textContent = '✔ 앨범에 담았어요'; btn.disabled = true; };
-  if (isPinned(session.profile, e)) markDone();
-  btn.addEventListener('click', () => {
-    const result = session.pinPhoto(e);
-    if (result === 'full') toast('앨범이 가득 찼어요. 📷 앨범에서 사진을 빼거나 월 패스로 칸을 늘려요');
-    else markDone();
-  });
-  return btn;
 }
 
 function fishBlock(session: GameSession, fd: FishDigest): HTMLElement {

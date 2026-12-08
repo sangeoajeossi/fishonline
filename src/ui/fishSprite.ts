@@ -2,8 +2,8 @@
 import { Container, Rectangle, Sprite, type Texture } from 'pixi.js';
 
 export interface Rect { x: number; y: number; w: number; h: number }
-/** 따라갈 점(무리 중심) */
-export interface SwimTarget { readonly x: number; readonly y: number }
+/** 따라갈 점(무리 중심·단짝). heading이 있으면(단짝) 따라가는 자리를 그 대상이 바라보는 쪽에 맞춰 뒤집는다 */
+export interface SwimTarget { readonly x: number; readonly y: number; readonly heading?: 1 | -1 }
 
 /** 무리를 따라갈 때 최소 속도(무리 중심보다 빨라야 뒤처지지 않음) */
 const FOLLOW_SPEED = 10;
@@ -15,13 +15,17 @@ const FOLLOW_TURN_GAP = 2;
 const LEADER_MOVE_MIN = 0.05;
 /** 몸짓(콩콩 뛰기·빙글 돌기) 한 번의 길이(초) */
 const EMOTE_SEC = 0.9;
+/** 돌진(사냥·달아나기 연출) 속도(점/초)와 최대 시간(초) */
+const DASH_SPEED = 45;
+const DASH_SEC = 0.6;
 
 /** 재주 몸짓: 콩콩 뛰기 / 빙글 돌기 */
 export type Emote = 'hop' | 'spin';
-/** 몸짓별로 몸 그림을 움직이는 방법(t = 시작한 뒤 지난 초) */
-const EMOTES: Record<Emote, (sprite: Sprite, t: number) => void> = {
+/** 몸짓별로 몸 그림을 움직이는 방법(t = 시작한 뒤 지난 초, facing = 바라보던 쪽) */
+const EMOTES: Record<Emote, (sprite: Sprite, t: number, facing: 1 | -1) => void> = {
   hop: (sprite, t) => { sprite.y = -Math.round(Math.abs(Math.sin(t * Math.PI * 3)) * 4); },
-  spin: (sprite, t) => { sprite.scale.x = Math.floor(t / 0.11) % 2 === 0 ? 1 : -1; },
+  // 제자리에서 몸이 납작해졌다 뒤집히며 두 바퀴 도는 모양(좌우 깜빡임처럼 보이지 않게 부드럽게)
+  spin: (sprite, t, facing) => { sprite.scale.x = facing * Math.cos((t / EMOTE_SEC) * Math.PI * 4); },
 };
 
 export class FishSprite {
@@ -48,6 +52,10 @@ export class FishSprite {
   /** 하고 있는 몸짓과 남은 시간(초) */
   private emoteKind: Emote | null = null;
   private emoteLeft = 0;
+  /** 돌진 중이면 남은 시간(초)과 돌진할 점 */
+  private dashLeft = 0;
+  private dashX = 0;
+  private dashY = 0;
 
   constructor(frames: [Texture, Texture], area: Rect, onTap?: () => void) {
     this.frames = frames;
@@ -77,6 +85,8 @@ export class FishSprite {
   get y(): number { return Math.round(this.py); }
   get width(): number { return this.frames[0].width; }
   get height(): number { return this.frames[0].height; }
+  /** 바라보는 쪽(1 = 오른쪽, -1 = 왼쪽). 이 물고기를 따라가는 단짝이 꼬리 쪽 자리를 잡는 데 쓴다 */
+  get heading(): 1 | -1 { return this.facing; }
 
   /** 자라거나 라이벌이 되어 그림이 바뀌면 위치는 그대로 두고 그림만 바꾼다 */
   setFrames(frames: [Texture, Texture]): void {
@@ -116,8 +126,13 @@ export class FishSprite {
 
   /** 목표점으로 다가가고, 도착하면 잠깐 머물다 새 목표를 고른다. 가는 방향으로 몸을 돌리고 꼬리를 흔든다 */
   update(dtSec: number): void {
+    if (this.dashLeft > 0) {
+      this.updateDash(dtSec);
+      return;
+    }
     if (this.leader) {
-      this.targetX = this.leader.x + this.offsetX;
+      // 단짝처럼 바라보는 쪽이 있는 대상이면 자리를 그 꼬리 쪽으로 뒤집는다(대상이 돌면 내 자리도 꼬리 쪽으로)
+      this.targetX = this.leader.x + this.offsetX * (this.leader.heading ?? 1);
       this.targetY = this.leader.y + this.offsetY;
     }
     const dx = this.targetX - this.px;
@@ -160,6 +175,41 @@ export class FishSprite {
     else if (Math.abs(moved) > LEADER_MOVE_MIN) this.facing = moved > 0 ? 1 : -1;
   }
 
+  /** (toX, toY)로 짧게 빠르게 돌진한다(행동 연출 기능 11: 사냥·달아나기). 그쪽을 바라보고, 끝나면 원래 헤엄으로 돌아간다 */
+  dash(toX: number, toY: number): void {
+    const hw = this.frames[0].width / 2;
+    const hh = this.frames[0].height / 2;
+    // 어항 밖으로 나가지 않게 영역 안으로 당긴다
+    this.dashX = Math.min(Math.max(toX, this.area.x + hw), this.area.x + this.area.w - hw);
+    this.dashY = Math.min(Math.max(toY, this.area.y + hh), this.area.y + this.area.h);
+    this.dashLeft = DASH_SEC;
+    if (Math.abs(this.dashX - this.px) > WANDER_TURN_GAP) this.facing = this.dashX > this.px ? 1 : -1;
+  }
+
+  /** 돌진 중: 돌진할 점으로 빠르게 가며 꼬리를 빨리 흔든다. 닿거나 시간이 끝나면 멈춘다 */
+  private updateDash(dtSec: number): void {
+    this.dashLeft -= dtSec;
+    const dx = this.dashX - this.px;
+    const dy = this.dashY - this.py;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) this.dashLeft = 0;
+    else {
+      const step = Math.min(dist, DASH_SPEED * dtSec);
+      this.px += (dx / dist) * step;
+      this.py += (dy / dist) * step;
+    }
+    if (this.dashLeft <= 0 && !this.leader) this.pickTarget(); // 혼자 다니던 물고기는 새 목표로 다시 헤엄
+    this.sprite.scale.x = this.facing;
+    this.frameTime += dtSec * 10;
+    const next = Math.floor(this.frameTime) % 2;
+    if (next !== this.frameIndex) {
+      this.frameIndex = next;
+      this.sprite.texture = this.frames[next];
+    }
+    this.place();
+    this.updateEmote(dtSec);
+  }
+
   /** 재주 몸짓을 한 번 한다(가르치기 기능 2·쓰다듬기 기능 3에서 부름) */
   emote(kind: Emote): void {
     this.emoteKind = kind;
@@ -177,7 +227,7 @@ export class FishSprite {
       this.emoteKind = null;
       return;
     }
-    EMOTES[this.emoteKind](this.sprite, t);
+    EMOTES[this.emoteKind](this.sprite, t, this.facing);
   }
 
   destroy(): void {

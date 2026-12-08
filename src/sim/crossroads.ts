@@ -291,5 +291,5 @@ export function resolveCrossroad(world: World, fish: Fish, optionIndex: number):
   fish.pendingChoice = null;
   if (option.bold) fish.stats.bolds++;
   const outcome = option.apply(world, fish);
-  if (outcome) logEvent(world, fish, 'choice', { choiceId: def.id, outcome });
+  if (outcome) logEvent(world, fish, 'choice', { choiceId: def.id, outcome, bold: !!option.bold }); // bold: 선택 사진에서 다가간 모습으로
 }

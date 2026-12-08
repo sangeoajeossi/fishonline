@@ -9,8 +9,9 @@ import { getSpecies } from '../sim/species';
 import { getTrait } from '../sim/traits';
 import type { Fish } from '../sim/types';
 import { getZone } from '../sim/zones';
-import { el, toast } from './overlay';
-import { ACTIVE_LABEL, DEPTH_LABEL, DIET_LABEL, RANGE_LABEL, STAGE_LABEL, displayName, eventText, josa, pendingPrompt, speciesLabel } from './text';
+import { el, openModal, toast } from './overlay';
+import { buildPhotoCard, pinButton } from './photoView';
+import { ACTIVE_LABEL, DEPTH_LABEL, DIET_LABEL, RANGE_LABEL, STAGE_LABEL, displayName, josa, pendingPrompt, speciesLabel } from './text';
 
 /** 덧붙인 기능이 물고기 카드에 끼워 넣을 줄(친밀도·가르치기 등). 없으면 null */
 export type FishCardSection = (fish: Fish) => HTMLElement | null;
@@ -157,7 +158,8 @@ export class FishPanel {
       const b = el('button', 'btn', opt.label);
       b.addEventListener('click', () => {
         const result = this.session.chooseCrossroad(fish.id, i);
-        if (result) toast(`${fish.name}: ${eventText(result, fish)}`);
+        // 고른 결과를 사진 한 장으로 보여 준다(앨범에 담기 버튼 포함). 단짝이 되는 등 다른 종류의 사건이어도 그 사진으로
+        if (result) openModal(`${fish.name}의 선택`, buildPhotoCard(result, fish, pinButton(this.session, result)));
       });
       row.append(b);
     });

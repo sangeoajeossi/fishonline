@@ -33,6 +33,22 @@ export class ForecastBanner {
     for (const f of session.state.forecasts) this.announced.add(f.id);
   }
 
+  /** 위협 예보 아래: 그 구역 내 물고기의 목표를 한 번에 「숨어 지내기」로. 다 숨었으면 안내 문구만 */
+  private hideAllRow(mine: Fish[]): HTMLElement {
+    const row = el('div', 'action-row');
+    if (mine.every((x) => x.goal === 'hide')) {
+      row.append(el('span', 'small', '🫣 모두 숨어 지내는 중 · 지나가면 목표를 다시 바꿔 주세요'));
+      return row;
+    }
+    const btn = el('button', 'btn small-btn', '🫣 모두 숨어 지내기');
+    btn.addEventListener('click', () => {
+      for (const x of mine) this.session.setGoal(x.id, 'hide');
+      toast(`${mine.length}마리가 숨어 지내기 시작했어요`);
+    });
+    row.append(btn);
+    return row;
+  }
+
   render(): void {
     const world = this.session.state;
     this.host.replaceChildren();
@@ -41,6 +57,7 @@ export class ForecastBanner {
       box.append(el('div', 'forecast-title', forecastText(f, world.tick)));
       const mine = world.fish.filter((x) => x.owner === 'player' && x.alive && !isEgg(x) && x.zoneId === f.zoneId);
       box.append(el('div', 'small', hintFor(f, mine, f.zoneId === world.zoneId)));
+      if (isThreat(f) && mine.length > 0) box.append(this.hideAllRow(mine));
       this.host.append(box);
 
       if (!this.announced.has(f.id)) {

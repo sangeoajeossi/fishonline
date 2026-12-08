@@ -223,6 +223,18 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 .guestbook h4 { width: 100%; margin: 4px 0; }
 .guestbook .note-row { width: 100%; font-size: 12.5px; padding: 2px 0; border-bottom: 1px solid #13314d; }
 
+/* 전체화면 ⛶ 버튼: 어항 오른쪽 위 구석 */
+.aquarium-host { position: relative; }
+.fullscreen-btn { position: absolute; top: 6px; right: 6px; z-index: 3; padding: 2px 8px; font-size: 16px; line-height: 1.2; opacity: 0.75; }
+.fullscreen-btn:hover { opacity: 1; }
+/* 전체화면: 어항이 화면 전체를 덮는다(창보다 위, 알림 토스트보다 아래) */
+#sea.fullscreen, .aquarium-host.fullscreen {
+  position: fixed; inset: 0; z-index: 15; width: auto; height: auto; max-height: none; aspect-ratio: auto;
+  margin: 0; border-radius: 0; background: #050b14;
+}
+/* 아쿠아리움 캔버스는 고정 크기라 화면에 맞춰 늘리고, 비율은 지키며 픽셀은 또렷하게 */
+.aquarium-host.fullscreen canvas { display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; image-rendering: pixelated; }
+
 @media (max-width: 760px), (max-height: 520px) {
   html, body { height: auto; min-height: 100%; }
   /* 위 막대: 제목 줄과 버튼 줄로 나누고, 버튼은 한 줄에 두고 옆으로 밀어서 본다 */
@@ -239,4 +251,6 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
   #feed { max-height: 220px; }
   .move-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .modal { width: 96vw; padding: 12px 14px; }
+  /* 전체화면 어항은 보이는 화면 크기에 맞춘다. 페이지가 옆으로 넘치면 inset:0만으론 화면 밖까지 덮어 ⛶가 안 보인다. dvh = 주소줄을 뺀 높이 */
+  #sea.fullscreen, .aquarium-host.fullscreen { right: auto; bottom: auto; width: 100vw; height: 100vh; height: 100dvh; }
 }

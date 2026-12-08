@@ -22,6 +22,8 @@ export const FEATURES = {
   guestbook: true,
   /** 10. 잔잔한 바다 소리: 켜 두면 파도·거품 소리가 난다 */
   ambience: true,
+  /** 11. 행동 연출: 보고 있는 동안 사냥·쫓김이 생기면 어항에서 돌진·달아나기·❗로 보여 준다 */
+  actionCues: true,
 } as const;
 
 export type FeatureId = keyof typeof FEATURES;

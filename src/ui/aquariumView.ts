@@ -22,13 +22,28 @@ export interface AquariumContents {
   tagColor: number;
 }
 
+/**
+ * 이 창의 Pixi 앱만 지운다. destroy(true)는 Pixi 8에서 releaseGlobalResources까지 켜서
+ * 바다 어항 앱도 같이 쓰는 전역 배치 풀을 지워 버린다(어항이 검게 멈춤). 그래서 화면 제거만 켠다.
+ */
+function destroyApp(app: Application): void {
+  app.destroy({ removeView: true }, { children: true });
+}
+
 export class AquariumView {
   private app: Application | null = null;
+  /** 닫혔는지. 수조가 다 뜨기(init) 전에 닫히면, 준비가 끝나는 대로 바로 지운다 */
+  private closed = false;
 
   /** host 안에 수조를 만들고 장식과 물고기를 띄운다 */
   async open(host: HTMLElement, contents: AquariumContents): Promise<void> {
     const app = new Application();
     await app.init({ width: TANK_W * SCALE, height: TANK_H * SCALE, background: 0x050b14, antialias: false, roundPixels: true });
+    // 기다리는 사이 창이 닫혔으면 앱이 안 보이는 곳에서 계속 돌지 않게 바로 지운다
+    if (this.closed) {
+      destroyApp(app);
+      return;
+    }
     host.appendChild(app.canvas);
     this.app = app;
 
@@ -63,7 +78,8 @@ export class AquariumView {
   }
 
   close(): void {
-    this.app?.destroy(true, { children: true });
+    this.closed = true;
+    if (this.app) destroyApp(this.app);
     this.app = null;
   }
 }
