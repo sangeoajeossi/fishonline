@@ -20,7 +20,7 @@ const VARIANT_RAMP: Record<Exclude<VariantId, ''>, { dark: number; light: number
 /** 이보다 어두운 점(눈동자·외곽선)은 색을 안 바꾼다 */
 const KEEP_DARK = 50;
 /** 바닥 가까이에서 지내는 종(어항 아래쪽에서만 헤엄침) */
-const LOW_SPECIES = new Set(['clownfish', 'seahorse', 'lionfish', 'octopus', 'moray', 'anglerfish', 'flounder', 'conger', 'rockfish']);
+const LOW_SPECIES = new Set(['clownfish', 'seahorse', 'lionfish', 'octopus', 'moray', 'anglerfish', 'flounder', 'conger', 'rockfish', 'knifejaw']);
 
 /** 불러 둔 그림 파일의 점 정보. 키 = "종id_단계번호" */
 const sheets = new Map<string, ImageData>();

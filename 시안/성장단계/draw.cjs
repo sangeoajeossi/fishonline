@@ -1,4 +1,4 @@
-// 물고기 17종의 성장 4단계(치어·유아기·성장기·성체)를 픽셀로 그린다.
+// 물고기 19종의 성장 4단계(치어·유아기·성장기·성체)를 픽셀로 그린다.
 // 시안: 종마다 4단계를 물색 배경에 4배 확대해 PNG 한 장으로 저장한다.
 // 게임용(--game): 종·단계마다 원본 크기·투명 배경 PNG를 헤엄 2프레임(가로로 붙임)으로 저장한다.
 // 사용: node draw.cjs <시안 출력 폴더> [--game <게임 그림 폴더>]
@@ -707,6 +707,104 @@ const SPECIES = {
       else eye(ex, ey, s === 2 ? 3 : 4, 0x8a90a0);
     },
   },
+  // 돌돔: 투명한 아기 → 떠다니는 해초 아래 사는 누런빛 치어(검은 세로 띠 7개) → 밝은 푸른 회색 몸에 아주 또렷한 검은 띠 7개(앞 4개는 넓고 뒤 3개는 좁음) →
+  // 다 크면 몸이 회색빛으로 바뀌고 띠가 조금 흐려진다(사용자 결정: 띠가 또렷해야 돌돔 같음). 조개·성게를 깨 먹는 새 부리 같은 이빨
+  '18_돌돔': {
+    cell: [54, 40], bg: [0x6fd0f0, 0x2f8abf],
+    draw(cx, cy, s, tg) {
+      if (s === 0) {
+        genericFish(cx, cy, {
+          rx: 7, ry: 3.6, tailSize: 3, fork: false, alpha: 0.5, larva: true, snout: 0.72,
+          tailCol: 0xe4ecf0, eyeSize: 3, iris: 0x708090, bodyCol: () => 0xeef4f6,
+          after: (x, y, rx2, ry2) => { for (let i = 0; i < 3; i++) put(x - rx2 * 0.4 + i * 2.5, y - ry2 * 0.15, 0x4a3a30, 1); }, // 검은 색소점
+        }, tg);
+        return;
+      }
+      const k = [0, 0.55, 0.78, 1][s];
+      const rx = 17 * k, ry = 10.5 * k; // 몸이 위아래로 높다(띠 7개가 또렷이 들어갈 만큼)
+      const base = [0, 0xe0cc80, 0xc4d2de, 0xa4aab0][s]; // 치어 누런빛 → 밝은 푸른 회색 → 회색(띠가 잘 보이게 바탕을 밝게)
+      const bar = [0, 0x16140f, 0x101216, 0x50565e][s]; // 어릴 땐 새까맣게, 다 크면 조금 흐려진 회흑색
+      // 띠 7개(머리 쪽부터): 첫 띠는 눈을 지나고, 앞 4개는 띠와 틈 너비가 비슷, 뒤 3개는 좁다. [가운데 nx, 반너비]
+      const bars = [[0.58, 0.06], [0.36, 0.06], [0.14, 0.06], [-0.08, 0.06], [-0.3, 0.05], [-0.48, 0.05], [-0.66, 0.05]];
+      genericFish(cx, cy, {
+        rx, ry, tailSize: 6 * k, fork: false, snout: 0.7, alpha: s === 1 ? 0.9 : 1,
+        tailCol: sh(base, 0.85), eyeSize: s === 1 ? 4 : 5, iris: 0x9aa0a8, eyeX: 0.58,
+        bodyCol: (nx, ny) => {
+          for (const [at, w] of bars) if (Math.abs(nx - at - ny * 0.05) < w) return bar;
+          return ny > 0.5 ? mix(base, 0xffffff, 0.25) : base;
+        },
+        fins: (x, y, rx2, ry2) => {
+          // 등지느러미가 길게 이어진다(앞은 가시, 뒤는 부드럽게 높아짐), 뒷지느러미도 높다
+          finPoly([[x - rx2 * 0.6, y - ry2 * 0.7], [x - rx2 * 0.45, y - ry2 * 1.45], [x - rx2 * 0.1, y - ry2 * 1.25], [x + rx2 * 0.25, y - ry2 * 1.2], [x + rx2 * 0.4, y - ry2 * 0.8]], sh(base, 0.8));
+          finPoly([[x - rx2 * 0.6, y + ry2 * 0.6], [x - rx2 * 0.45, y + ry2 * 1.3], [x - rx2 * 0.2, y + ry2 * 0.75]], sh(base, 0.8));
+        },
+        after: (x, y, rx2, ry2) => {
+          // 새 부리 같은 이빨(성장기부터 하얗게 보임)
+          if (s >= 2) { put(x + rx2 * 0.98, y + ry2 * 0.18, 0xe8e4d8); put(x + rx2 * 0.98, y + ry2 * 0.3, 0xe8e4d8); put(x + rx2 * 0.94, y + ry2 * 0.24, 0xd0ccc0); }
+        },
+      }, tg);
+    },
+  },
+  // 보름달물해파리: 알에서 나온 아주 작은 타원형 유생(플라눌라) → 별 모양 아기 해파리(에피라, 팔 8개) → 갓이 차오르는 어린 해파리 → 다 크면
+  // 투명한 넓은 갓, 갓 둘레의 가는 촉수, 비쳐 보이는 분홍 말굽 모양 생식소 4개, 늘어진 입팔. 바닥에 붙어 사는 폴립 단계는 헤엄치지 않아서 건너뜀
+  // (폴립 없이 플라눌라가 바로 에피라가 되는 무리도 있음). 똑바로 선 모습이라 좌우가 뒤집혀도 같다
+  '19_보름달물해파리': {
+    cell: [40, 46], bg: [0x4fa8d0, 0x1a4f80],
+    draw(cx, cy, s, tg) {
+      const bell = 0xd8e8f6, rim = 0xa8c4e4, pink = 0xe8a0c8;
+      T = tg;
+      if (s === 0) {
+        // 플라눌라: 섬모가 난 작은 타원
+        ALPHA = 0.6;
+        fill(ell(cx, cy, 3, 1.8, 14), bell);
+        outline(tg, 0.6, 0.5);
+        T = tg + 1; ALPHA = 0.8;
+        for (const [dx, dy] of [[-4, 0], [4, 0], [0, -3], [0, 3], [-3, -2], [3, 2]]) put(cx + dx, cy + dy, 0xeef6ff);
+        ALPHA = 1;
+        return;
+      }
+      if (s === 1) {
+        // 에피라: 비스듬히 본 납작한 별(팔 8개, 끝이 둘로 갈라짐)
+        ALPHA = 0.7;
+        fill(ell(cx, cy, 2.6, 1.6, 14), bell);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.2, ex = cx + Math.cos(a) * 6.5, ey = cy + Math.sin(a) * 3.6;
+          fill([[cx + Math.cos(a - 0.25) * 2, cy + Math.sin(a - 0.25) * 1.2], [ex + Math.cos(a - 0.6), ey + Math.sin(a - 0.6) * 0.6], [ex + Math.cos(a + 0.6), ey + Math.sin(a + 0.6) * 0.6], [cx + Math.cos(a + 0.25) * 2, cy + Math.sin(a + 0.25) * 1.2]], rim);
+        }
+        outline(tg, 0.6, 0.6);
+        T = tg + 1; ALPHA = 1;
+        put(cx, cy, pink); // 가운데 위
+        return;
+      }
+      const k = s === 2 ? 0.6 : 1;
+      const r = 13 * k, h = (s === 2 ? 5.5 : 8) * k; // 갓 반지름·높이
+      const top = cy - h * 0.6;
+      // 늘어진 입팔 4개(갓 아래, 주름)
+      ALPHA = 0.4;
+      for (let i = 0; i < (s === 2 ? 2 : 3); i++) {
+        const ox = (i - (s === 2 ? 0.5 : 1)) * 2.6 * k, len = (s === 2 ? 6 : 11) * k;
+        bez([cx + ox, top + h], [cx + ox * 1.4 + (i % 2 ? 2 : -2), top + h + len * 0.5], [cx + ox * 0.8, top + h + len], 14).forEach(([x, y]) => { put(x, y, bell); put(x + 1, y, rim); });
+      }
+      // 갓 둘레의 가는 촉수
+      ALPHA = 0.35;
+      for (let x = Math.round(cx - r + 1); x <= cx + r - 1; x += 2) {
+        const len = (s === 2 ? 2 : 4) + ((x * 7) % 3);
+        for (let q = 1; q <= len; q++) put(x + Math.round(Math.sin(q * 0.6 + x) * 0.6), top + h + q, rim);
+      }
+      // 갓: 납작한 반구, 가장자리는 진하고 안은 비친다
+      ALPHA = 0.62;
+      const dome = []; for (let i = 0; i <= 24; i++) { const a = Math.PI + (i / 24) * Math.PI; dome.push([cx + Math.cos(a) * r, top + h + Math.sin(a) * h * 1.4]); }
+      dome.push([cx + r, top + h + 1]); dome.push([cx - r, top + h + 1]);
+      fill(dome, (x, y) => (y > top + h - 1 ? rim : (y - top) < 1.5 ? 0xf2f8ff : bell));
+      outline(tg, 0.65, 0.5);
+      T = tg + 1;
+      // 비쳐 보이는 분홍 말굽 생식소(옆에서 보면 둘)
+      // 다 크면 말굽 4개가 갓 아래쪽에 나란히(얼굴처럼 보이지 않게 작게 넷)
+      if (s === 3) { ALPHA = 0.8; for (const ox of [-6.5, -2.2, 2.2, 6.5]) bez([cx + ox - 1.4, top + h - 1], [cx + ox, top + h - 4], [cx + ox + 1.4, top + h - 1], 8).forEach(([x, y]) => put(x, y, pink)); }
+      else { ALPHA = 0.7; put(cx - 2, top + h - 2, pink); put(cx + 2, top + h - 2, pink); }
+      ALPHA = 1;
+    },
+  },
 };
 
 // ---------- PNG ----------
@@ -734,6 +832,7 @@ const GAME = {
   '05_고등어': ['mackerel', 'tail'], '06_쏠배감펭': ['lionfish', 'tail'], '07_문어': ['octopus', 'bottom'], '08_아귀': ['anglerfish', 'tail'],
   '09_개복치': ['sunfish', 'tail'], '10_곰치': ['moray', 'tail'], '11_참다랑어': ['tuna', 'tail'], '12_청상아리': ['shark', 'tail'],
   '13_대왕쥐가오리': ['manta', 'flap'], '14_넙치': ['flounder', 'tail'], '15_붕장어': ['conger', 'tail'], '16_조피볼락': ['rockfish', 'tail'], '17_살오징어': ['squid', 'tail'],
+  '18_돌돔': ['knifejaw', 'tail'], '19_보름달물해파리': ['moonjelly', 'bottom'],
 };
 
 /** 지금 도화지에서 칠해진 부분만 1칸 여백을 두고 잘라 낸다 */

@@ -20,6 +20,9 @@ export const SPECIES: readonly SpeciesDef[] = [
   { id: 'conger', name: { ko: '붕장어', en: 'Conger Eel' }, depth: 'both', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 90, growthRate: 1.2, hideSkill: 0.85, speed: 0.4, rarity: 'uncommon', color: 0x8a7e66, npcCount: 1 },
   { id: 'rockfish', name: { ko: '조피볼락', en: 'Korean Rockfish' }, depth: 'both', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 50, growthRate: 1.4, hideSkill: 0.7, speed: 0.35, rarity: 'common', color: 0x4a4844, npcCount: 2 },
   { id: 'squid', name: { ko: '살오징어', en: 'Flying Squid' }, depth: 'diel', range: 'roamer', schooling: true, diet: 'predator', active: 'night', adultSize: 30, growthRate: 2.0, hideSkill: 0.4, speed: 0.8, rarity: 'common', color: 0xd8906c, npcCount: 4 },
+  // 돌돔: 얕은 바다 바위 둘레에 살며 조개·성게를 깨 먹는다(잡식). 보름달물해파리: 떼 지어 떠다니며 플랑크톤을 먹는다
+  { id: 'knifejaw', name: { ko: '돌돔', en: 'Barred Knifejaw' }, depth: 'shallow', range: 'resident', schooling: false, diet: 'omnivore', active: 'day', adultSize: 60, growthRate: 1.3, hideSkill: 0.6, speed: 0.5, rarity: 'uncommon', color: 0x5c646c, npcCount: 2 },
+  { id: 'moonjelly', name: { ko: '보름달물해파리', en: 'Moon Jellyfish' }, depth: 'both', range: 'roamer', schooling: true, diet: 'plankton', active: 'day', adultSize: 30, growthRate: 1.8, hideSkill: 0.3, speed: 0.1, rarity: 'common', color: 0xa8c4e4, npcCount: 3 },
   { id: 'shark', name: { ko: '청상아리', en: 'Shortfin Mako' }, depth: 'both', range: 'roamer', schooling: false, diet: 'predator', active: 'night', adultSize: 300, growthRate: 0.8, hideSkill: 0.0, speed: 0.9, rarity: 'rare', color: 0x5e6f7d, npcCount: 1 },
 ];
 
