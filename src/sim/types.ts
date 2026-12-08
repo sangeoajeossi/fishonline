@@ -135,6 +135,37 @@ export interface Fish {
   pastBuddies: BuddyRecord[];
   /** 주인이 내 친구인지(다른 유저 물고기만) */
   friend: boolean;
+  /** 친밀도·가르치기 기록. 그 기능이 생기기 전 저장에는 없어서 선택 필드(`careOf`로 읽는다) */
+  care?: FishCare;
+}
+
+/** 주인과의 사이: 친밀도(쓰다듬기)와 가르치기(배우는 과목·진도·배운 것) */
+export interface FishCare {
+  /** 친밀도 0~100 */
+  affection: number;
+  /** 지금 배우는 과목 id. 없으면 null */
+  lesson: string | null;
+  /** 과목 id → 진도(0~100) */
+  progress: Record<string, number>;
+  /** 다 배운 과목 id */
+  taught: string[];
+  /** 톡톡 누른 진도를 센 바다 시각(tick)과 그 시각에 쌓은 양(한 시간에 쌓을 수 있는 양에 한도) */
+  tapTick: number;
+  tapGain: number;
+}
+
+/** 이웃 소식 종류: 새로 들어옴·성체가 됨·주인에게 감·잡아먹힘·재주를 배움 */
+export type NeighborKind = 'arrive' | 'adult' | 'left' | 'eaten' | 'lesson';
+
+/** 같은 방 다른 유저 물고기에게 생긴 일(이웃 소식) */
+export interface NeighborEvent {
+  tick: number;
+  kind: NeighborKind;
+  fish: FishRefData;
+  /** 잡아먹혔을 때 잡아먹은 물고기 */
+  by?: FishRefData;
+  /** 배운 과목 id */
+  lessonId?: string;
 }
 
 /** 예보: announceTick에 알려 주고, startTick~endTick 동안 그 구역에 일이 벌어진다(포식자 무리 또는 구경거리) */
@@ -224,7 +255,9 @@ export type LogType =
   | 'buddyDay'
   | 'buddyLeft'
   | 'aftermath'
-  | 'spectacle';
+  | 'spectacle'
+  | 'lesson'
+  | 'found';
 
 export interface LogEvent {
   tick: number;
@@ -241,7 +274,7 @@ export interface LogEvent {
   rival?: boolean;
   /** 갈림길 사건 id */
   choiceId?: string;
-  /** 갈림길 결과 문장, 무리를 떠난 이유 문장 */
+  /** 갈림길 결과 문장, 무리를 떠난 이유 문장, 배운 과목 id(lesson), 주운 보물 id(found) */
   outcome?: string;
   /** 단계가 바뀌었을 때 새 단계 */
   stage?: Stage;
@@ -310,4 +343,11 @@ export interface World {
   watched: WatchRecord[];
   /** 친구 이름(프로토타입에선 가짜). 이 주인의 물고기가 내 방에 들어온다 */
   friends: string[];
+  // 아래는 나중에 넣은 기능의 데이터. 옛 저장에 없어서 선택 필드다
+  /** 이웃 소식(같은 방 다른 유저 물고기에게 생긴 일) */
+  neighborLog?: NeighborEvent[];
+  /** ☆ 지켜보는 다른 유저 물고기 id */
+  followed?: number[];
+  /** 보물 서랍: 보물 id → 모은 개수 */
+  treasures?: Record<string, number>;
 }

@@ -12,6 +12,15 @@ import { el, toast } from './overlay';
 import { buildPhotoCard, type PhotoSubject } from './photoView';
 import { dayLabel, findFishRef, forecastText, pendingPrompt } from './text';
 
+/** 덧붙인 기능이 요약 창에 끼워 넣을 칸(지켜보는 물고기 소식·마중 등). 없으면 null */
+export type DigestSection = (session: GameSession, digest: Digest) => HTMLElement | null;
+const digestSections: DigestSection[] = [];
+
+/** 요약 창에 칸을 더한다(예보 아래, 물고기별 사진 위) */
+export function addDigestSection(section: DigestSection): void {
+  digestSections.push(section);
+}
+
 export function buildDigestContent(session: GameSession, digest: Digest, news: string[]): HTMLElement {
   const world = session.state;
   const root = el('div', 'digest');
@@ -27,6 +36,10 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
   }
   // 다가오는·진행 중인 예보
   for (const f of world.forecasts) root.append(el('div', `${forecastClass(f, world.tick)} digest-forecast`, forecastText(f, world.tick)));
+  for (const section of digestSections) {
+    const node = section(session, digest);
+    if (node) root.append(node);
+  }
   if (digest.fish.length === 0) root.append(el('p', '', '바다는 조용히 흘러갔어요. 특별한 일은 없었어요.'));
   for (const fd of digest.fish) root.append(fishBlock(session, fd));
 

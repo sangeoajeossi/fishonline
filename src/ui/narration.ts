@@ -24,6 +24,8 @@ const LINES: readonly { type: LogType; line(name: string, e: LogEvent): string }
   { type: 'hatch', line: (name) => `작은 생명 하나가 눈을 떴다. ${name}의 첫날이다.` },
   { type: 'forecastPass', line: (name) => `포식자들이 지나갔다. ${josa(name, '은', '는')} 오늘도 살아남았다.` },
   { type: 'trait', line: (name) => `겪은 일은 몸에 남는다. ${josa(name, '은', '는')} 조금 달라졌다.` },
+  { type: 'lesson', line: (name) => `${josa(name, '은', '는')} 새로운 것을 하나 익혔다. 주인의 마음이 닿은 것이다.` },
+  { type: 'found', line: (name) => `${josa(name, '은', '는')} 모래 속에서 작은 보물을 찾아냈다.` },
   { type: 'escaped', line: (name) => `${josa(name, '은', '는')} 아슬아슬하게 살아남았다. 바다에서 내일은 약속되지 않는다.` },
   { type: 'aftermath', line: (name) => `${josa(name, '이', '가')} 떠난 자리에도 바다는 계속된다.` },
   { type: 'stage', line: (name) => `${josa(name, '은', '는')} 어제보다 조금 더 자랐다.` },

@@ -13,8 +13,15 @@ import {
 import { clearSave, loadSave, writeSave, type PhotoEntry, type PlayerMeta } from './save';
 import { buyItem, hasPass, selectTag } from './shop';
 import { giveLike, runSocialDay, sendShell } from './social';
+import { pet, type PetResult } from './care';
+import { toggleFollow, type FollowResult } from './follow';
+import { leaveSticker, runGuestbookDay } from './guestbook';
+import { setLesson } from '../sim/lessons';
+import { addTreasure } from '../sim/treasures';
 
 type Listener = () => void;
+/** 연타 행동을 모았다가 저장하기까지 기다리는 시간(ms) */
+const SOON_COMMIT_MS = 600;
 /** 요약 창을 띄울 때: 요약과, 그동안 쌓인 다른 유저 소식 */
 type DigestListener = (digest: Digest, news: string[]) => void;
 
@@ -43,6 +50,7 @@ export class GameSession {
   private readonly digestListeners: DigestListener[] = [];
   private readonly newsListeners: ((news: string[]) => void)[] = [];
   private timerId = 0;
+  private soonTimer = 0;
   private attendanceGiven = 0;
 
   private constructor(world: World, meta: PlayerMeta) {
@@ -105,6 +113,7 @@ export class GameSession {
       if (day <= this.meta.lastSocialDay) continue;
       this.meta.lastSocialDay = day;
       this.meta.socialNews.push(...runSocialDay(this.meta, day, this.world.aquarium.length));
+      this.meta.socialNews.push(...runGuestbookDay(this.meta, this.world, day)); // 방명록(기능 9)
     }
   }
 
@@ -284,6 +293,40 @@ export class GameSession {
     return true;
   }
 
+  /** 쓰다듬기(기능 3): 어항에서 내 물고기를 누름. 연타해도 부드럽게 저장은 잠시 뒤 한 번에 */
+  pet(fishId: number): PetResult | null {
+    const result = pet(this.world, fishId);
+    if (result) this.commitSoon();
+    return result;
+  }
+
+  /** 가르치기(기능 2): 배울 과목을 고른다(null이면 쉬기) */
+  setLesson(fishId: number, lessonId: string | null): void {
+    const fish = this.world.fish.find((f) => f.id === fishId && f.owner === 'player');
+    if (fish && setLesson(fish, lessonId)) this.commit();
+  }
+
+  /** 반짝이 줍기(기능 4): 보물 하나와 포인트를 받는다. 보물 서랍이 꺼져 있으면 treasureId는 null */
+  collectSparkle(treasureId: string | null, points: number): void {
+    if (treasureId) addTreasure(this.world, treasureId);
+    this.meta.points += points;
+    this.commitSoon();
+  }
+
+  /** 지켜보기(기능 8): 다른 유저 물고기를 ☆로 찍거나 푼다 */
+  toggleFollow(fishId: number): FollowResult {
+    const result = toggleFollow(this.world, fishId);
+    if (result !== 'full') this.commit();
+    return result;
+  }
+
+  /** 방명록(기능 9): 구경 간 아쿠아리움에 인사 스티커(주인마다 바다의 하루에 한 번) */
+  leaveSticker(ownerName: string): boolean {
+    if (!leaveSticker(this.meta, ownerName, this.day)) return false;
+    this.commit();
+    return true;
+  }
+
   /** 시험용: 포인트를 바로 더한다 */
   addTestPoints(amount: number): void {
     this.meta.points += amount;
@@ -298,8 +341,15 @@ export class GameSession {
 
   /** 저장하고 화면에 알린다 */
   private commit(): void {
+    window.clearTimeout(this.soonTimer);
     writeSave({ world: this.world, meta: this.meta });
     this.notify();
+  }
+
+  /** 연타하는 행동(쓰다듬기·반짝이)은 잠시 모았다가 한 번에 저장·갱신한다 */
+  private commitSoon(): void {
+    window.clearTimeout(this.soonTimer);
+    this.soonTimer = window.setTimeout(() => this.commit(), SOON_COMMIT_MS);
   }
 
   private notify(): void {

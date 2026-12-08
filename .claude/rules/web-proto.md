@@ -5,7 +5,9 @@ paths:
 
 # FishOnline 웹 프로토타입 함정
 
-- 저장 모양(`World`·`Fish`·`PlayerMeta`)에 필드를 더함 > `src/sim/world.ts`의 `WORLD_VERSION`을 올린다. `PlayerMeta`만 바꿔도 올린다 — `game/save.ts`의 `loadSave`가 `world.version`만 보고 버려서, 안 올리면 옛 meta가 남아 `undefined` 오류가 난다.
-- 새 `LogType`을 더함 > `ui/text.ts`의 `EVENT_TEXT`, `ui/photoView.ts`의 `SCENES`, `sim/digest.ts`의 `IMPORTANCE`를 같이 채운다. 빠지면 소식·사진이 빈칸으로 나온다.
+- 저장 모양(`World`·`Fish`·`PlayerMeta`)에 필드를 더함 > 선택 필드(`?`)로 두고 읽을 때 기본값(`?? []`, `careOf`). 저장이 안 날아가 사용자가 이어서 플레이할 수 있다. 꼭 필수 필드여야 하면 `src/sim/world.ts`의 `WORLD_VERSION`을 올린다(`loadSave`가 `world.version`만 보고 옛 저장을 버림 — 안 올리면 옛 meta에 필드가 없어 `undefined` 오류).
+- 켜고 끄는 기능을 더함 > `src/features.ts`에 스위치, 화면은 `src/ui/extras/`에 파일 하나 + `index.ts`의 `mountExtras`에 한 줄, 기존 화면엔 끼워 넣는 자리(`addSection`·`addPart`·`addTab`·`onTap`·`onFrame` 등)만 쓴다. 기존 코드에 넣는 한 줄엔 「기능 N」 주석.
+- 새 `LogType`을 더함 > `ui/text.ts`의 `EVENT_TEXT`, `ui/photoView.ts`의 `SCENES`, `sim/digest.ts`의 `IMPORTANCE`를 같이 채운다. 빠지면 소식·사진이 빈칸으로 나온다. 새 LogType이 든 저장을 옛 코드로 열면 `EVENT_TEXT[e.type] is not a function`으로 멈춘다.
 - 종류마다 동작이 다른 것을 더함 > `if`로 가르지 말고 표에 항목만 추가한다: 예보 `sim/forecasts.ts`의 `KINDS`, 갈림길 `sim/crossroads.ts`의 `CROSSROADS`, 버릇 `sim/traits.ts`의 `TRAITS`.
+- 어항에서 몇 초마다 일어나는 연출 > 간격은 `performance.now()`로 잰다. Pixi 프레임 시간(dt) 누적은 화면이 느리면 몇 배로 늘어진다.
 - 폰 화면을 고침 > `src/style.css` 맨 아래 `@media (max-width: 760px), (max-height: 520px)` 한 덩이 안에서만 고친다. 데스크톱 배치는 건드리지 않는다.

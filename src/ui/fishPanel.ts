@@ -12,16 +12,25 @@ import { getZone } from '../sim/zones';
 import { el, toast } from './overlay';
 import { ACTIVE_LABEL, DEPTH_LABEL, DIET_LABEL, RANGE_LABEL, STAGE_LABEL, displayName, eventText, josa, pendingPrompt, speciesLabel } from './text';
 
+/** 덧붙인 기능이 물고기 카드에 끼워 넣을 줄(친밀도·가르치기 등). 없으면 null */
+export type FishCardSection = (fish: Fish) => HTMLElement | null;
+
 export class FishPanel {
   private readonly host: HTMLElement;
   private readonly session: GameSession;
 
   private readonly openLifeCard: (fishId: number) => void;
+  private readonly sections: FishCardSection[] = [];
 
   constructor(host: HTMLElement, session: GameSession, openLifeCard: (fishId: number) => void) {
     this.host = host;
     this.session = session;
     this.openLifeCard = openLifeCard;
+  }
+
+  /** 덧붙인 기능의 줄을 더한다(버릇·단짝 줄 아래, 목표 버튼 위) */
+  addSection(section: FishCardSection): void {
+    this.sections.push(section);
   }
 
   /** 목록 전체를 다시 그린다(시간이 넘어가거나 버튼을 누를 때만 불림) */
@@ -93,6 +102,11 @@ export class FishPanel {
     if (rivals.length > 0) {
       const names = rivals.slice(0, 2).map((r) => `${displayName(r.ref)} (${r.count}번)`).join(', ');
       card.append(el('div', 'rival-line', `⚔ 라이벌: ${names}`));
+    }
+
+    for (const section of this.sections) {
+      const node = section(fish);
+      if (node) card.append(node);
     }
 
     const goals = el('div', 'goal-row');

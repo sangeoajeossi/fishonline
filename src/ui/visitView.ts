@@ -7,6 +7,22 @@ import { AquariumView } from './aquariumView';
 import { el, openModal, toast } from './overlay';
 import { buildPhoto } from './photoView';
 
+/** 덧붙인 기능이 아쿠아리움 창에 끼워 넣을 칸(방명록 등). ownerName이 null이면 내 아쿠아리움 */
+export type AquariumSection = (session: GameSession, ownerName: string | null) => HTMLElement | null;
+const aquariumSections: AquariumSection[] = [];
+
+/** 아쿠아리움 창(내 것·구경)의 수조 아래에 칸을 더한다 */
+export function addAquariumSection(section: AquariumSection): void {
+  aquariumSections.push(section);
+}
+
+function appendSections(wrap: HTMLElement, session: GameSession, ownerName: string | null): void {
+  for (const section of aquariumSections) {
+    const node = section(session, ownerName);
+    if (node) wrap.append(node);
+  }
+}
+
 /** 내 아쿠아리움 */
 export function openMyAquarium(session: GameSession): void {
   const view = new AquariumView();
@@ -29,6 +45,7 @@ export function openMyAquarium(session: GameSession): void {
     wrap.append(el('p', 'muted small', '🖼 📷 앨범에서 사진을 액자에 걸면 여기 벽에 걸려 구경꾼이 봐요'));
   }
   wrap.append(host);
+  appendSections(wrap, session, null);
   openModal('내 아쿠아리움', wrap, () => view.close());
   void view.open(host, { fish: list, decor: ownedDecor(session.profile), tagColor: tagColor(session.profile) });
 }
@@ -58,6 +75,7 @@ export function openVisit(session: GameSession, ownerName: string): void {
   refresh();
   row.append(count, btn);
   wrap.append(row, host);
+  appendSections(wrap, session, ownerName);
   openModal(`${ownerName}님의 아쿠아리움`, wrap, () => view.close());
   void view.open(host, { fish: aquarium.fish, decor: aquarium.decor, tagColor: DEFAULT_TAG_COLOR });
 }

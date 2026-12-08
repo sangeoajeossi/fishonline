@@ -9,6 +9,7 @@ import { pick, random } from './rng';
 import { getSpecies } from './species';
 import type { Fish } from './types';
 import { getZone } from './zones';
+import { noteNeighbor } from './neighbors';
 import { recordLifeCard } from './lifeCards';
 import { addRivalry, isRival } from './rivals';
 import { traitMult } from './traits';
@@ -61,6 +62,7 @@ function resolveCatch(ctx: TickContext, predator: Fish, target: Fish): void {
   endBuddy(ctx.world, target, 'eaten'); // 잡힌 물고기가 내 물고기의 단짝이었으면 이별
   tellEaten(ctx.world, target, predator); // 잡힌 물고기가 예전에 내 물고기를 잡아먹은 상대였으면 소식
   watchKiller(ctx.world, target, predator); // 내 물고기가 잡혔으면 잡은 상대를 지켜보기 시작
+  if (target.owner === 'other') noteNeighbor(ctx.world, 'eaten', refOf(target), { by: refOf(predator) }); // 이웃 소식(기능 7)
   if (target.owner === 'player') protectYoung(ctx);
 }
 

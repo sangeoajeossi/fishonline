@@ -16,6 +16,8 @@ import { buildMoveContent } from './ui/moveView';
 import { Notifier } from './ui/notifier';
 import { loadFishSprites } from './ui/pixel/fishArt';
 import { buildShopContent } from './ui/shopView';
+import { mountExtras } from './ui/extras';
+import { FloatTexts } from './ui/extras/floatText';
 import { TankView } from './ui/tankView';
 import { TopBar } from './ui/topBar';
 import { openMyAquarium } from './ui/visitView';
@@ -68,6 +70,9 @@ async function main(): Promise<void> {
       location.reload();
     },
   });
+
+  // 덧붙인 기능(src/features.ts에서 켜고 끔). 요약 창 칸을 먼저 등록해야 하므로 session.start() 전에 붙인다
+  mountExtras({ session, tank: sea, topBar, feed, infoBar, panel, floats: new FloatTexts(sea) });
 
   const renderAll = () => {
     topBar.render();

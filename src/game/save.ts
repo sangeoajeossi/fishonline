@@ -1,6 +1,7 @@
 // 바다와 유저 정보를 브라우저(localStorage)에 저장하고 불러온다.
 import type { LogEvent, VariantId, World } from '../sim/types';
 import { WORLD_VERSION } from '../sim/world';
+import type { GuestNote } from './guestbook';
 
 const SAVE_KEY = 'fishonline.save.v1';
 
@@ -37,6 +38,11 @@ export interface PlayerMeta {
   frames: PhotoEntry[];
   /** 브라우저 알림을 켰는지 */
   notify: boolean;
+  // 아래는 나중에 넣은 기능의 데이터. 옛 저장에 없어서 선택 필드다
+  /** 방명록(기능 9): 내 아쿠아리움에 남은 글 */
+  guestbook?: GuestNote[];
+  /** 방명록(기능 9): 스티커를 남긴 주인 이름 → 남긴 바다 날짜 */
+  stickersGiven?: Record<string, number>;
 }
 
 /** 앨범 사진 한 장: 사건과, 물고기가 사라져도 남게 복사해 둔 이름·종·색 변이 */

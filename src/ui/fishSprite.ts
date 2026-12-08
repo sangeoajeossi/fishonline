@@ -7,6 +7,16 @@ export interface SwimTarget { readonly x: number; readonly y: number }
 
 /** 무리를 따라갈 때 최소 속도(무리 중심보다 빨라야 뒤처지지 않음) */
 const FOLLOW_SPEED = 10;
+/** 몸짓(콩콩 뛰기·빙글 돌기) 한 번의 길이(초) */
+const EMOTE_SEC = 0.9;
+
+/** 재주 몸짓: 콩콩 뛰기 / 빙글 돌기 */
+export type Emote = 'hop' | 'spin';
+/** 몸짓별로 몸 그림을 움직이는 방법(t = 시작한 뒤 지난 초) */
+const EMOTES: Record<Emote, (sprite: Sprite, t: number) => void> = {
+  hop: (sprite, t) => { sprite.y = -Math.round(Math.abs(Math.sin(t * Math.PI * 3)) * 4); },
+  spin: (sprite, t) => { sprite.scale.x = Math.floor(t / 0.11) % 2 === 0 ? 1 : -1; },
+};
 
 export class FishSprite {
   private readonly root = new Container();
@@ -25,6 +35,9 @@ export class FishSprite {
   private leader: SwimTarget | null = null;
   private offsetX = 0;
   private offsetY = 0;
+  /** 하고 있는 몸짓과 남은 시간(초) */
+  private emoteKind: Emote | null = null;
+  private emoteLeft = 0;
 
   constructor(frames: [Texture, Texture], area: Rect, onTap?: () => void) {
     this.frames = frames;
@@ -114,6 +127,26 @@ export class FishSprite {
       this.sprite.texture = this.frames[next];
     }
     this.place();
+    this.updateEmote(dtSec);
+  }
+
+  /** 재주 몸짓을 한 번 한다(가르치기 기능 2·쓰다듬기 기능 3에서 부름) */
+  emote(kind: Emote): void {
+    this.emoteKind = kind;
+    this.emoteLeft = EMOTE_SEC;
+  }
+
+  /** 몸짓 중이면 몸 그림만 들썩이거나 뒤집는다(헤엄 위치는 그대로) */
+  private updateEmote(dtSec: number): void {
+    if (!this.emoteKind) return;
+    this.emoteLeft -= dtSec;
+    const t = EMOTE_SEC - this.emoteLeft;
+    if (this.emoteLeft <= 0) {
+      this.sprite.y = 0;
+      this.emoteKind = null;
+      return;
+    }
+    EMOTES[this.emoteKind](this.sprite, t);
   }
 
   destroy(): void {

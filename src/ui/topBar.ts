@@ -26,6 +26,9 @@ export class TopBar {
   private readonly timeEl = el('span', 'clock');
   private readonly progressFill = el('div', 'fill');
   private readonly eggBtn = el('button', 'btn primary', `🥚 알 사기 ${PRICE_EGG}P`);
+  private readonly right = el('div', 'bar-right');
+  /** 덧붙인 기능의 버튼은 이 버튼(시험용 포인트) 앞에 들어간다 */
+  private readonly testBtn: HTMLButtonElement;
 
   constructor(host: HTMLElement, session: GameSession, actions: TopBarActions) {
     this.session = session;
@@ -60,6 +63,7 @@ export class TopBar {
     notify.title = '탭을 열어 둔 채 다른 일을 할 때, 예보 2시간 전과 알 부화를 알려 줍니다';
     notify.addEventListener('click', () => void actions.toggleNotify().then((on) => { notify.textContent = notifyLabel(on); }));
     const test = el('button', 'btn ghost', `🧪 +${TEST_POINTS}P`);
+    this.testBtn = test;
     test.title = '시험용: 포인트를 바로 받습니다';
     test.addEventListener('click', () => this.session.addTestPoints(TEST_POINTS));
     const reset = el('button', 'btn ghost', '처음부터');
@@ -67,15 +71,19 @@ export class TopBar {
 
     const left = el('div', 'bar-left');
     left.append(el('b', 'logo', 'FishOnline'), this.pointsEl, this.timeEl, progress);
-    const right = el('div', 'bar-right');
-    right.append(this.eggBtn, skip8, skip24, move, dex, aq, album, life, shop, friends, notify, test, reset);
-    host.append(left, right);
+    this.right.append(this.eggBtn, skip8, skip24, move, dex, aq, album, life, shop, friends, notify, test, reset);
+    host.append(left, this.right);
 
     const loop = () => {
       this.progressFill.style.width = `${Math.round(this.session.hourProgress * 100)}%`;
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  }
+
+  /** 덧붙인 기능(src/ui/extras)의 버튼을 더한다 */
+  addButton(button: HTMLElement): void {
+    this.right.insertBefore(button, this.testBtn);
   }
 
   render(): void {

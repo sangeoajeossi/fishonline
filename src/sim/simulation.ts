@@ -8,11 +8,13 @@ import { recordEncounters } from './encounters';
 import { FEEDING } from './feeding';
 import { updateForecasts } from './forecasts';
 import { applyGrowth } from './growth';
+import { updateLesson } from './lessons';
 import { updateOthers } from './others';
 import { chance, random } from './rng';
 import { updateSchools } from './schools';
 import { getSpecies } from './species';
 import { updateTraits } from './traits';
+import { maybeFindTreasure } from './treasures';
 import type { Fish, World } from './types';
 import { addChildEgg, hatch } from './world';
 
@@ -74,6 +76,8 @@ export function stepWorld(world: World): void {
   for (const fish of active()) updateTraits(ctx, fish);
   for (const fish of active()) recordEncounters(ctx, fish);
   for (const fish of active()) maybeLayEgg(ctx, fish);
+  for (const fish of active()) updateLesson(ctx, fish); // 가르치기(기능 2): 배우는 과목 진도
+  for (const fish of active()) maybeFindTreasure(ctx, fish); // 보물 서랍(기능 5): 가끔 보물을 주워 옴
   updateSchools(ctx);
   updateBuddies(ctx);
   for (const fish of active()) maybeOfferCrossroad(ctx, fish);

@@ -9,12 +9,18 @@ import { schoolOf } from '../sim/schools';
 import { getSpecies } from '../sim/species';
 import type { Fish, ForecastKindId, World } from '../sim/types';
 import { getZone, isNightAt } from '../sim/zones';
-import { FishSprite, type Rect } from './fishSprite';
+import { FishSprite, type Emote, type Rect } from './fishSprite';
 import { eggTexture, fishFrames, swimsLow, type Outline } from './pixel/fishArt';
 import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 import { whaleTexture } from './pixel/whaleArt';
 import { SchoolAnchor } from './schoolAnchor';
 import { DIET_LABEL, SPECTACLE, STAGE_LABEL, displayName, fishKind } from './text';
+
+/** 머리 위에 띄울 이름과 색 */
+export interface FishLabel {
+  text: string;
+  color: number;
+}
 
 interface Tracked {
   sprite: FishSprite;
@@ -95,8 +101,12 @@ export class TankView {
   private readonly tracked = new Map<number, Tracked>();
   /** 종 id → 그 종 무리의 중심점 */
   private readonly schools = new Map<string, SchoolAnchor>();
-  /** 물고기를 눌렀을 때 알릴 곳(정보 줄 띄우기) */
-  private readonly onSelect: (fishId: number) => void;
+  /** 물고기를 눌렀을 때 알릴 곳(정보 줄 띄우기·쓰다듬기 등) */
+  private readonly tapListeners: ((fishId: number) => void)[] = [];
+  /** 매 프레임 불러 줄 곳(반짝이·혼잣말 등 덧붙인 기능) */
+  private readonly frameListeners: ((dt: number) => void)[] = [];
+  /** 내 물고기·친구 물고기가 아닌 물고기의 머리 위 이름을 정하는 곳(☆지켜보기 등) */
+  private readonly labelProviders: ((fish: Fish) => FishLabel | null)[] = [];
   private readonly drops: { x: number; y: number; v: number }[] = [];
   private scale = 1;
   private zoneId = -1;
@@ -111,8 +121,38 @@ export class TankView {
   private lowArea: Rect = { x: EDGE, y: FLOOR_Y - 46, w: TANK_W - EDGE * 2, h: 38 };
 
   constructor(onSelect: (fishId: number) => void) {
-    this.onSelect = onSelect;
+    this.tapListeners.push(onSelect);
   }
+
+  // ── 덧붙인 기능(src/ui/extras)이 어항에 끼어드는 자리 ──
+  /** 물고기를 누를 때마다 불린다 */
+  onTap(listener: (fishId: number) => void): void { this.tapListeners.push(listener); }
+  /** 매 프레임 불린다(dt = 초) */
+  onFrame(listener: (dt: number) => void): void { this.frameListeners.push(listener); }
+  /** 머리 위 이름을 정하는 곳을 더한다. 마지막으로 바다를 다시 그릴 때부터 반영된다 */
+  addLabelProvider(provider: (fish: Fish) => FishLabel | null): void { this.labelProviders.push(provider); }
+  /** 픽셀 세상(320×180 점 좌표)에 무언가 얹을 층 */
+  get pixelLayer(): Container { return this.tank; }
+  /** 화면 좌표로 선명한 글자·말풍선을 얹을 층 */
+  get screenLayer(): Container { return this.overlay; }
+  /** 지금 그린 바다(아직 없으면 null) */
+  get world(): Readonly<World> | null { return this.lastWorld; }
+  /** 어항에 지금 헤엄치는 물고기 id */
+  visibleFishIds(): number[] { return [...this.tracked.keys()]; }
+  /** 그 물고기의 머리 위 한가운데(화면 좌표). 없으면 null */
+  fishHeadOnScreen(fishId: number): [number, number] | null {
+    const tr = this.tracked.get(fishId);
+    return tr ? this.toScreen(tr.sprite.x, tr.sprite.y - tr.sprite.height / 2) : null;
+  }
+  /** 그 물고기의 몸 한가운데(점 좌표). 없으면 null */
+  fishCenter(fishId: number): [number, number] | null {
+    const tr = this.tracked.get(fishId);
+    return tr ? [tr.sprite.x, tr.sprite.y] : null;
+  }
+  /** 그 물고기가 재주 몸짓을 한 번 한다 */
+  emote(fishId: number, kind: Emote): void { this.tracked.get(fishId)?.sprite.emote(kind); }
+  /** 점 좌표 → 화면 좌표 */
+  pointOnScreen(x: number, y: number): [number, number] { return this.toScreen(x, y); }
 
   async init(host: HTMLElement): Promise<void> {
     TextureSource.defaultOptions.scaleMode = 'nearest'; // 픽셀 그림이 흐려지지 않게 가장 가까운 점으로 확대
@@ -160,19 +200,13 @@ export class TankView {
         const id = fish.id;
         const sprite = new FishSprite(frames, swimsLow(fish.speciesId) ? this.lowArea : this.openArea, () => this.showTooltip(id));
         this.fishLayer.addChild(sprite.view);
-        const tag = fish.owner === 'player' ? fish.name : fish.friend ? `★${fish.ownerName}` : '';
-        const label = tag ? new Text({ text: tag, style: { fontSize: 12, fill: FRIEND_TAG_COLOR, fontWeight: 'bold' } }) : null;
-        if (label) {
-          label.anchor.set(0.5, 1);
-          this.overlay.addChildAt(label, 0);
-        }
-        this.tracked.set(fish.id, { sprite, look, label });
+        this.tracked.set(fish.id, { sprite, look, label: null });
       } else if (tr.look !== look) {
         tr.sprite.setFrames(frames);
         tr.look = look;
       }
       const now = this.tracked.get(fish.id)!;
-      if (now.label && fish.owner === 'player') now.label.style.fill = tagColor;
+      this.syncLabel(now, this.labelOf(fish, tagColor));
       this.syncSchool(world, fish, now.sprite);
     }
     this.syncBuddies(world);
@@ -187,6 +221,32 @@ export class TankView {
     }
     this.drawEggs(world);
     this.drawStatic(world);
+  }
+
+  /** 머리 위 이름: 내 물고기는 이름(이름표 색), 그 밖엔 기능이 정한 이름(☆지켜보기 등)이 먼저, 없으면 친구 물고기는 ★주인 */
+  private labelOf(fish: Fish, tagColor: number): FishLabel | null {
+    if (fish.owner === 'player') return { text: fish.name, color: tagColor };
+    for (const provider of this.labelProviders) {
+      const label = provider(fish);
+      if (label) return label;
+    }
+    return fish.friend ? { text: `★${fish.ownerName}`, color: FRIEND_TAG_COLOR } : null;
+  }
+
+  /** 이름 글자를 원하는 모양에 맞춰 만들거나·바꾸거나·지운다 */
+  private syncLabel(tr: Tracked, want: FishLabel | null): void {
+    if (!want) {
+      tr.label?.destroy();
+      tr.label = null;
+      return;
+    }
+    if (!tr.label) {
+      tr.label = new Text({ text: want.text, style: { fontSize: 12, fill: want.color, fontWeight: 'bold' } });
+      tr.label.anchor.set(0.5, 1);
+      this.overlay.addChildAt(tr.label, 0);
+    }
+    if (tr.label.text !== want.text) tr.label.text = want.text;
+    tr.label.style.fill = want.color;
   }
 
   /** 무리에 있는 물고기는 그 종 무리의 중심점을 따라가게 하고, 아니면 혼자 돌아다니게 한다 */
@@ -304,6 +364,7 @@ export class TankView {
     this.drawParticles(dt, art?.particles ?? 'bubbles');
     this.drawRays(art?.lightRays ?? false);
     this.updateTooltip();
+    for (const l of this.frameListeners) l(dt);
   }
 
   /** 고래상어가 어항 왼쪽 밖에서 오른쪽 밖으로 천천히 지나가기를 되풀이한다 */
@@ -358,7 +419,7 @@ export class TankView {
     this.tooltipFishId = fishId;
     this.tooltipUntil = performance.now() + TOOLTIP_MS;
     this.tooltip.visible = true;
-    this.onSelect(fishId);
+    for (const l of this.tapListeners) l(fishId);
   }
 
   private describe(fish: Fish): string {

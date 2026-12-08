@@ -8,7 +8,7 @@ const MAX_HIGHLIGHTS = 5;
 const IMPORTANCE: Record<LogType, number> = {
   eaten: 100, adult: 90, laidEgg: 85, hatch: 80, rival: 75, escaped: 70, crossroad: 65, firstMeet: 60, stage: 55,
   forecastArrive: 72, forecastPass: 68, schoolJoin: 78, schoolSaved: 74, schoolLeft: 58, choice: 50, moved: 40, hunted: 0, chaseFailed: 0, dangerNear: 0,
-  spectacle: 82, buddyJoin: 76, buddyLeft: 73, trait: 66, aftermath: 62, buddyDay: 45,
+  spectacle: 82, buddyJoin: 76, buddyLeft: 73, trait: 66, aftermath: 62, buddyDay: 45, lesson: 67, found: 52,
 };
 
 export interface FishDigest {

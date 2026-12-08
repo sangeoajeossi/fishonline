@@ -221,12 +221,20 @@ const AFTER_DARK: Partial<Record<ForecastKindId, (ctx: CanvasRenderingContext2D,
 
 const spectacle = (s: Scene) => SPECTACLE_SCENES[s.e.kind ?? 'bloom'](s);
 
+/** 보물을 주웠다(기능 5): 바닥 가까이 내 물고기와 모래 위 반짝임 */
+const found = (s: Scene) => {
+  put(s.ctx, s.me, 58, FLOOR - 14);
+  sparkles(s.ctx, 86, FLOOR - 1, 5);
+  dot(s.ctx, 86, FLOOR - 1, '#fff6a8');
+};
+
 // 사건 종류 → 장면
 const SCENES: Record<LogType, (s: Scene) => void> = {
   hatch, stage: grew, adult: grew, eaten, escaped: chased, hunted: chasing, chaseFailed: chasing, rival: faceOff, firstMeet: faceOff,
   dangerNear: nearby, laidEgg, moved: solo, crossroad: question, choice: solo, forecastArrive: packArrives, forecastPass: packLeaves,
   schoolJoin: school, schoolLeft: leftSchool, schoolSaved: school,
   trait: grew, buddyJoin: together, buddyDay: together, buddyLeft: buddyGone, aftermath: otherOnly, spectacle,
+  lesson: grew, found,
 };
 
 /** 사건을 사진 한 컷으로 그린다 */

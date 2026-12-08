@@ -2,9 +2,16 @@
 import { stageOf } from '../sim/body';
 import { getSpecies } from '../sim/species';
 import { getCrossroad } from '../sim/crossroads';
+import { getLesson } from '../sim/lessons';
+import { getTreasure } from '../sim/treasures';
 import type { ActiveTime, DepthHabit, Diet, Fish, FishRefData, Forecast, ForecastKindId, LogEvent, LogType, RangeHabit, Stage, VariantId, World } from '../sim/types';
 import { VARIANT_NAME } from '../sim/variants';
 import { getZone, hourOfDay, isNightAt } from '../sim/zones';
+
+/** 「」로 감싼 이름 + 받침에 맞는 조사. quoted('숨바꼭질', '을', '를') → '「숨바꼭질」을' */
+export function quoted(word: string, withFinal: string, withoutFinal: string): string {
+  return `「${word}」${josa(word, withFinal, withoutFinal).slice(word.length)}`;
+}
 
 /** 받침 유무로 조사를 고른다. josa('상어', '이', '가') → '상어가' */
 export function josa(word: string, withFinal: string, withoutFinal: string): string {
@@ -110,6 +117,8 @@ const EVENT_TEXT: Record<LogType, (e: LogEvent, fish: FishRef | undefined) => st
   buddyLeft: (e) => BUDDY_END[e.news ?? 'left'](plainOther(e), e.count ?? 0),
   aftermath: (e, fish) => `그 뒤 소식: ${fish ? `${josa(fish.name, '을', '를')} 잡아먹은 ` : ''}${AFTERMATH[e.news ?? 'left'](plainOther(e), e.by ? displayName(e.by) : '누군가')}`,
   spectacle: (e) => SPECTACLE[e.kind ?? 'bloom'].seen,
+  lesson: (e) => `${quoted(getLesson(e.outcome ?? '')?.name ?? '', '을', '를')} 다 배웠어요!`,
+  found: (e) => { const t = getTreasure(e.outcome ?? ''); return `${t ? `${t.icon} ${josa(t.name, '을', '를')}` : '무언가를'} 주워 왔어요`; },
 };
 
 /** 예보 한 줄. 오기 전이면 "언제부터", 와 있으면 "몇 시간 남음". 포식자 무리는 경고, 구경거리는 반가운 소식으로 쓴다 */

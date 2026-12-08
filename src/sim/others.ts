@@ -1,10 +1,12 @@
 // 지금 구역의 다른 유저 물고기(프로토타입에선 가짜 유저)를 채우고, 자라서 떠나거나 새로 들어오게 한다.
 import { tellLeft } from './aftermath';
-import { ADULT_GROWTH } from './body';
+import { ADULT_GROWTH, refOf } from './body';
 import { endBuddy } from './buddies';
 import { isFriend, pickOwnerName } from './friends';
 import { EPITHETS } from './names';
 import { chance, pick, random } from './rng';
+import { noteNeighbor } from './neighbors';
+import { dressNeighbor } from './neighborTraits';
 import { newFish } from './spawn';
 import { SPECIES } from './species';
 import type { Fish, World } from './types';
@@ -29,6 +31,7 @@ function spawnOwned(world: World, ownerName: string, speciesId: string, growthMi
   fish.name = pick(world, EPITHETS) ?? '';
   fish.growth = growthMin + random(world) * (growthMax - growthMin);
   fish.variant = rollOtherVariant(world);
+  dressNeighbor(world, fish); // 다른 유저 물고기의 버릇·재주(기능 1)
   world.fish.push(fish);
   return fish;
 }
@@ -72,10 +75,11 @@ export function updateOthers(world: World): void {
   for (const f of leaving) {
     endBuddy(world, f, 'left');
     tellLeft(world, f);
+    noteNeighbor(world, 'left', refOf(f)); // 이웃 소식(기능 7): 주인이 데려감
   }
   world.fish = world.fish.filter((f) => f.owner === 'player' || (f.alive && !leaving.includes(f)));
   for (const [speciesId, target] of Object.entries(world.zoneTargets)) {
     const count = world.fish.filter((f) => f.owner === 'other' && f.leaveAt < 0 && f.speciesId === speciesId).length;
-    if (count < target && chance(world, ARRIVE_CHANCE)) spawnOther(world, speciesId, 0, 25);
+    if (count < target && chance(world, ARRIVE_CHANCE)) noteNeighbor(world, 'arrive', refOf(spawnOther(world, speciesId, 0, 25))); // 이웃 소식(기능 7)
   }
 }

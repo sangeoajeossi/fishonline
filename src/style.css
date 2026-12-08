@@ -191,6 +191,35 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 .life-head .btn { margin-left: auto; }
 
 /* 폰(좁거나 낮은 화면): 어항 → 내 물고기 → 바다 소식 차례로 쌓고, 페이지 전체가 스크롤되게 한다 */
+/* 덧붙인 기능(src/features.ts) */
+.feed-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
+.info-traits { font-size: 12px; color: #ffe27a; }
+/* 버릇·지켜보기가 붙어 줄이 길어지면 어항 밖으로 잘리지 않게 두 줄로 */
+#fishinfo { flex-wrap: wrap; justify-content: center; white-space: normal; width: max-content; max-width: 94%; row-gap: 4px; }
+#fishinfo .btn.on { background: #1f5a7a; border-color: #9fe7ff; color: #e6f8ff; }
+.affection-line { margin-top: 5px; font-size: 12px; color: #ff9ab0; }
+.lesson-box { margin-top: 6px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.lesson-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bar.lesson { flex: none; height: 6px; }
+.bar.lesson .fill { background: #9fe7ff; }
+.taught-line { color: #c9b8ff; }
+.news-row.lesson { color: #c9b8ff; }
+.news-row.found { color: #fff1a8; }
+.news-row.neighbor { color: #aac4d8; }
+.news-row.neighbor.followed { color: #9fe7ff; font-weight: bold; }
+.news-row.neighbor.eaten { color: #d99a92; }
+.digest-follow, .digest-greet { background: #15324d; border-radius: 8px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
+.digest-follow h4 { margin: 0 0 4px; color: #9fe7ff; }
+.digest-greet { color: #ffc2d4; }
+.treasure-box h4 { margin: 10px 0 4px; color: #9fc3dd; }
+.treasure-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+.treasure { background: #0f2a44; border-radius: 8px; padding: 6px; text-align: center; font-size: 12px; }
+.treasure .icon { font-size: 22px; }
+.treasure.unknown { opacity: 0.5; }
+.guestbook { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.guestbook h4 { width: 100%; margin: 4px 0; }
+.guestbook .note-row { width: 100%; font-size: 12.5px; padding: 2px 0; border-bottom: 1px solid #13314d; }
+
 @media (max-width: 760px), (max-height: 520px) {
   html, body { height: auto; min-height: 100%; }
   /* 위 막대: 제목 줄과 버튼 줄로 나누고, 버튼은 한 줄에 두고 옆으로 밀어서 본다 */
