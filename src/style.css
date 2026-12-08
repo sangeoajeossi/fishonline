@@ -56,11 +56,13 @@ body {
 .day-marker { position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; background: #ffffff; box-shadow: 0 0 0 1px #0008; }
 .day-icon { width: 22px; height: 22px; image-rendering: pixelated; }
 .menu-list.open { display: flex; }
+/* 언어 바꾸기 버튼: 위 줄 오른쪽 끝, 작게 */
+#topbar .lang-btn { font-family: var(--pixel); font-size: 11px; padding: 4px 8px; }
 .menu-list .btn { text-align: left; margin: 1px 0; --edge: transparent; box-shadow: none; background: transparent; }
 .menu-list .btn:hover:not(:disabled) { background: var(--panel-2); }
 
 /* 픽셀 창: 2점 테두리를 그림자로 네 변에만 그려서 모서리 한 칸이 비게(픽셀 그림의 둥근 모서리처럼) 만든다 */
-#sea, #panel, .aq-side, .aq-info, #feed, .fish-card, .modal, .toast, #fishinfo, .forecast, .prompt-window, .menu-list, .digest-fish, .life-card, .shop-card, .dex-card, .move-card, .treasure, .photo-card {
+#sea, #panel, .aq-side, .aq-info, #feed, .fish-card, .modal, .toast, #fishinfo, .forecast, .bar-notice, .prompt-window, .menu-list, .digest-fish, .life-card, .shop-card, .dex-card, .move-card, .treasure, .photo-card {
   --edge: var(--line);
   border-radius: 0;
   box-shadow: 0 -2px 0 0 var(--edge), 0 2px 0 0 var(--edge), -2px 0 0 0 var(--edge), 2px 0 0 0 var(--edge);
@@ -81,6 +83,16 @@ body { height: 100vh; overflow: hidden; }
 .forecast.active { --edge: var(--coral); background: #3a1d1a; color: #ffc9bf; }
 .forecast-title { font-size: 12px; margin-bottom: 4px; line-height: 1.5; }
 .digest-forecast { margin: 6px 0; }
+/* (픽셀 창 목록보다 뒤에 둬야 --edge 색이 덮이지 않는다) */
+/* 해/달 옆 사건 알림(예보): 포식자는 주황, 와 있으면 빨강, 구경거리는 초록. 와 있는 동안은 표시 점이 깜빡인다 */
+.bar-notice { --edge: #c47a35; font-family: var(--pixel); font-size: 12px; font-weight: 700; padding: 4px 10px 4px 8px; background: #33261a; color: #ffdcae; white-space: nowrap; }
+.bar-notice::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; vertical-align: 1px; background: currentColor; }
+.bar-notice.active { --edge: var(--coral); background: #3a1d1a; color: #ffc9bf; }
+.bar-notice.good { --edge: #4fae84; background: #143529; color: #ccf3dd; }
+.bar-notice.good.active { --edge: var(--seaglass); background: #17402f; color: #e0fbea; }
+.bar-notice.active::before { animation: notice-blink 1s steps(2, jump-none) infinite; }
+@keyframes notice-blink { 50% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .bar-notice.active::before { animation: none; } }
 .news-row.forecastArrive { color: #ff9b8f; }
 .news-row.forecastPass { color: #a6f0c0; }
 /* 바다 일지: 오른쪽 칸 맨 아래(내 물고기 창 밑). 접으면 제목 줄만 */
@@ -224,6 +236,9 @@ body { height: 100vh; overflow: hidden; }
 /* 「항목: 값」 줄: 항목은 왼쪽에 고정 폭, 값은 오른쪽에 */
 .info-row { display: grid; grid-template-columns: 4.2em 1fr; gap: 6px; font-size: 13px; line-height: 1.45; }
 .info-key { color: var(--muted); }
+/* 영어는 항목 이름이 길어서(Generation, Mom's quirks) 이름 칸을 넓힌다 */
+html[lang="en"] .info-row { grid-template-columns: 7em 1fr; }
+html[lang="en"] .dex-card .info-row { grid-template-columns: 3.8em 1fr; } /* 도감 카드는 좁고 항목 이름이 짧다(Diet·Size) */
 .fish-card .info-row, .dex-card .info-row { font-size: 12px; }
 :is(#fishinfo, .aq-info) .info-rows { display: flex; flex-direction: column; gap: 4px; }
 :is(#fishinfo, .aq-info) .info-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -338,6 +353,7 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; align-se
   #topbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
   #topbar, .bar-left, .bar-right { min-width: 0; max-width: 100%; }
   .bar-left { flex-wrap: wrap; row-gap: 2px; gap: 10px; }
+  .bar-notice { white-space: normal; font-size: 11px; } /* 좁은 화면에선 알림 문장을 줄바꿈 */
   .menu-list { width: min(240px, 90vw); }
   .btn { min-height: 34px; } /* 손가락으로 누를 만한 크기 */
   #layout { display: flex; flex-direction: column; gap: 10px; padding: 6px; }

@@ -2,6 +2,7 @@
 // 탭을 닫으면 알림은 오지 않는다(서버가 보내는 알림은 정식에서).
 import { TICK_MS } from '../game/config';
 import type { GameSession } from '../game/session';
+import { t } from '../i18n';
 import { isEgg } from '../sim/body';
 import { forecastText } from './text';
 
@@ -62,7 +63,7 @@ export class Notifier {
       if (!f.arrived) this.at(f.startTick - FORECAST_LEAD, forecastText(f, f.startTick - FORECAST_LEAD, FORECAST_LEAD * TICK_MS));
     }
     for (const fish of world.fish) {
-      if (fish.owner === 'player' && fish.alive && isEgg(fish)) this.at(fish.hatchAt, '내 알이 깨어났어요. 이름을 지어 주세요!');
+      if (fish.owner === 'player' && fish.alive && isEgg(fish)) this.at(fish.hatchAt, t('내 알이 깨어났어요. 이름을 지어 주세요!', 'Your egg hatched. Give it a name!'));
     }
   }
 }

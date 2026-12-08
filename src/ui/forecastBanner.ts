@@ -3,6 +3,7 @@ import { isEgg } from '../sim/body';
 import { isThreat, noticedForecasts } from '../sim/forecasts';
 import type { GameSession } from '../game/session';
 import type { Fish, Forecast } from '../sim/types';
+import { t } from '../i18n';
 import { el, toast } from './overlay';
 import { forecastDueTick, forecastText, josa } from './text';
 
@@ -15,10 +16,16 @@ export function forecastClass(f: Forecast, tick: number): string {
 function hintFor(f: Forecast, mine: Fish[], here: boolean): string {
   if (isThreat(f)) {
     return mine.length > 0
-      ? `${josa(mine.map((x) => x.name).join(', '), '이', '가')} 거기 있어요. 목표를 「숨어 지내기」로 바꾸거나 이사로 피해 보세요`
-      : '지금 그 구역에 내 물고기는 없어요';
+      ? t(
+        `${josa(mine.map((x) => x.name).join(', '), '이', '가')} 거기 있어요. 목표를 「숨어 지내기」로 바꾸거나 이사로 피해 보세요`,
+        `${mine.map((x) => x.name).join(', ')} ${mine.length > 1 ? 'are' : 'is'} there. Set the goal to "Stay hidden" or Move away`,
+      )
+      : t('지금 그 구역에 내 물고기는 없어요', 'None of my fish are in that area');
   }
-  return here ? '내 구역이에요. 그때 여기 있으면 사진이 남아요' : (f.arrived ? '다른 구역이에요. 끝나기 전에 이사하면 지금이라도 볼 수 있어요' : '다른 구역이에요. 보고 싶으면 끝나기 전에 이사하세요');
+  if (here) return t('내 구역이에요. 그때 여기 있으면 사진이 남아요', "It's my area. Stay here and you'll get a photo");
+  return f.arrived
+    ? t('다른 구역이에요. 끝나기 전에 이사하면 지금이라도 볼 수 있어요', "It's another area. Move there before it ends to still catch it")
+    : t('다른 구역이에요. 보고 싶으면 끝나기 전에 이사하세요', "It's another area. To see it, Move there before it ends");
 }
 
 export class ForecastBanner {
@@ -51,13 +58,13 @@ export class ForecastBanner {
   private hideAllRow(mine: Fish[]): HTMLElement {
     const row = el('div', 'action-row');
     if (mine.every((x) => x.goal === 'hide')) {
-      row.append(el('span', 'small', '모두 숨어 지내는 중이에요. 지나가면 목표를 다시 바꿔 주세요'));
+      row.append(el('span', 'small', t('모두 숨어 지내는 중이에요. 지나가면 목표를 다시 바꿔 주세요', "Everyone's hiding. Change the goal back once it passes")));
       return row;
     }
-    const btn = el('button', 'btn small-btn', '모두 숨어 지내기');
+    const btn = el('button', 'btn small-btn', t('모두 숨어 지내기', 'Hide everyone'));
     btn.addEventListener('click', () => {
       for (const x of mine) this.session.setGoal(x.id, 'hide');
-      toast(`${mine.length}마리가 숨어 지내기 시작했어요`);
+      toast(t(`${mine.length}마리가 숨어 지내기 시작했어요`, `${mine.length} fish started hiding`));
     });
     row.append(btn);
     return row;

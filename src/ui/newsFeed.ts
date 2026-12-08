@@ -1,5 +1,6 @@
 // 아래쪽 "바다 소식": 보고 있는 동안 생긴 내 물고기 사건을 최신순으로 보여 준다.
 import type { GameSession } from '../game/session';
+import { t } from '../i18n';
 import type { LogEvent, LogType, World } from '../sim/types';
 import { el, toast } from './overlay';
 import { dayLabel, eventText, findFishRef } from './text';
@@ -48,7 +49,8 @@ function groupEvents(world: Readonly<World>, events: readonly LogEvent[]): NewsL
 function namesLabel(names: readonly string[]): string {
   names = names.filter((n) => n !== ''); // 지금 키우는 물고기는 이름 없이
   const shown = names.slice(0, NAMES_SHOWN).join('·');
-  return names.length > NAMES_SHOWN ? `${shown} 외 ${names.length - NAMES_SHOWN}마리` : shown;
+  const more = names.length - NAMES_SHOWN;
+  return names.length > NAMES_SHOWN ? t(`${shown} 외 ${more}마리`, `${shown} +${more} more`) : shown;
 }
 
 /** 덧붙인 기능의 탭(이웃 소식 등): 탭 이름과, 고르면 목록을 그리는 함수 */
@@ -81,17 +83,17 @@ export class NewsFeed {
   /** 제목 줄: 탭이 없으면 「바다 소식」, 있으면 「바다 소식 | 이웃 …」 탭 버튼. 오른쪽 끝에 접기·펼치기 */
   private titleRow(): HTMLElement {
     const row = el('div', 'feed-tabs');
-    const fold = el('button', 'chip fold', this.collapsed ? '펼치기' : '접기');
+    const fold = el('button', 'chip fold', this.collapsed ? t('펼치기', 'Show') : t('접기', 'Hide'));
     fold.addEventListener('click', () => {
       this.collapsed = !this.collapsed;
       this.host.classList.toggle('collapsed', this.collapsed);
-      fold.textContent = this.collapsed ? '펼치기' : '접기';
+      fold.textContent = this.collapsed ? t('펼치기', 'Show') : t('접기', 'Hide');
     });
     if (this.tabs.length === 0) {
-      row.append(el('h3', 'panel-title', '바다 소식'), fold);
+      row.append(el('h3', 'panel-title', t('바다 소식', 'Sea News')), fold);
       return row;
     }
-    const names = ['바다 소식', ...this.tabs.map((t) => t.label())];
+    const names = [t('바다 소식', 'Sea News'), ...this.tabs.map((tab) => tab.label())];
     names.forEach((name, i) => {
       const b = el('button', `chip${this.activeTab === i - 1 ? ' on' : ''}`, name);
       b.addEventListener('click', () => {

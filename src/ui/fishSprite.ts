@@ -80,7 +80,8 @@ export class FishSprite {
       this.root.eventMode = 'static';
       this.root.cursor = 'pointer';
       this.root.hitArea = new Rectangle(-w / 2, -h / 2, w, h);
-      this.root.on('pointertap', onTap);
+      // 누르는 순간에 알린다. 정보 창은 문서의 pointerdown(capture)에서 먼저 닫히므로, 떼는 순간(pointertap)에 열면 그 사이 내 물고기 창이 비쳐 깜빡였다
+      this.root.on('pointerdown', onTap);
     }
     const start = this.randomPoint();
     this.px = start.x;

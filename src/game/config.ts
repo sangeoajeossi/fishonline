@@ -1,4 +1,5 @@
 // 프로토타입 시험용 수치. 시간 가속·가격·보상을 여기서 조정한다.
+import { t } from '../i18n';
 
 /** 바다의 1시간(tick 1)이 현실에서 몇 ms인지. 10초 = 1시간 */
 export const TICK_MS = 10_000;
@@ -46,15 +47,15 @@ export interface ShopItem {
 }
 
 export const SHOP_ITEMS: readonly ShopItem[] = [
-  { id: 'pass', kind: 'pass', name: '월 패스', desc: '30일 동안 출석 보상 2배 · 앨범 100칸', priceWon: 4900 },
-  { id: 'wreck', kind: 'decor', name: '난파선', desc: '아쿠아리움 장식', priceWon: 3300 },
-  { id: 'arch', kind: 'decor', name: '돌 아치', desc: '아쿠아리움 장식', priceWon: 2200 },
-  { id: 'chest', kind: 'decor', name: '보물상자', desc: '아쿠아리움 장식', priceWon: 1100 },
-  { id: 'clam', kind: 'decor', name: '큰 조개', desc: '아쿠아리움 장식', priceWon: 1100 },
-  { id: 'pot', kind: 'decor', name: '해초 화분', desc: '아쿠아리움 장식', priceWon: 1100 },
-  { id: 'tag_pink', kind: 'tag', name: '이름표: 산호 분홍', desc: '내 물고기 이름 색', priceWon: 1100, color: 0xff9ab0 },
-  { id: 'tag_mint', kind: 'tag', name: '이름표: 바다 민트', desc: '내 물고기 이름 색', priceWon: 1100, color: 0x7df0d0 },
-  { id: 'tag_gold', kind: 'tag', name: '이름표: 금빛', desc: '내 물고기 이름 색', priceWon: 1100, color: 0xffd65a },
+  { id: 'pass', kind: 'pass', name: t('월 패스', 'Monthly Pass'), desc: t('30일 동안 출석 보상 2배 · 앨범 100칸', '2x daily rewards for 30 days · 100 Album slots'), priceWon: 4900 },
+  { id: 'wreck', kind: 'decor', name: t('난파선', 'Shipwreck'), desc: t('아쿠아리움 장식', 'Aquarium decoration'), priceWon: 3300 },
+  { id: 'arch', kind: 'decor', name: t('돌 아치', 'Stone arch'), desc: t('아쿠아리움 장식', 'Aquarium decoration'), priceWon: 2200 },
+  { id: 'chest', kind: 'decor', name: t('보물상자', 'Treasure chest'), desc: t('아쿠아리움 장식', 'Aquarium decoration'), priceWon: 1100 },
+  { id: 'clam', kind: 'decor', name: t('큰 조개', 'Giant clam'), desc: t('아쿠아리움 장식', 'Aquarium decoration'), priceWon: 1100 },
+  { id: 'pot', kind: 'decor', name: t('해초 화분', 'Seaweed pot'), desc: t('아쿠아리움 장식', 'Aquarium decoration'), priceWon: 1100 },
+  { id: 'tag_pink', kind: 'tag', name: t('이름표: 산호 분홍', 'Name tag: Coral Pink'), desc: t('내 물고기 이름 색', "Color for my fish's name"), priceWon: 1100, color: 0xff9ab0 },
+  { id: 'tag_mint', kind: 'tag', name: t('이름표: 바다 민트', 'Name tag: Sea Mint'), desc: t('내 물고기 이름 색', "Color for my fish's name"), priceWon: 1100, color: 0x7df0d0 },
+  { id: 'tag_gold', kind: 'tag', name: t('이름표: 금빛', 'Name tag: Golden'), desc: t('내 물고기 이름 색', "Color for my fish's name"), priceWon: 1100, color: 0xffd65a },
 ];
 
 /** 기본 이름표 색 */

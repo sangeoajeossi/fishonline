@@ -1,3 +1,4 @@
+import type { Msg } from '../i18n';
 // 시뮬레이션이 쓰는 데이터 모양. 전부 JSON으로 저장 가능한 값만 담는다(나중에 서버로 옮기기 위해).
 
 /** 사는 깊이 습성. diel = 낮엔 깊은 곳, 밤엔 얕은 곳(일주 수직 이동) */
@@ -14,7 +15,8 @@ export type Rarity = 'common' | 'uncommon' | 'rare';
 /** 종 데이터. 종마다 다른 건 이 수치뿐이다. */
 export interface SpeciesDef {
   id: string;
-  name: string;
+  /** 두 언어 이름. 화면엔 species.ts의 speciesName으로 */
+  name: Msg;
   depth: DepthHabit;
   range: RangeHabit;
   schooling: boolean;
@@ -36,7 +38,8 @@ export interface SpeciesDef {
 
 export interface ZoneDef {
   id: number;
-  name: string;
+  /** 두 언어 이름. 화면엔 zones.ts의 zoneName으로 */
+  name: Msg;
   depth: Depth;
   /** 숨을 곳 0~1 */
   cover: number;
@@ -125,6 +128,8 @@ export interface Fish {
   rivals: Record<number, RivalRecord>;
   /** 유저 대답을 기다리는 갈림길 사건 id. 없으면 null */
   pendingChoice: string | null;
+  /** 대답을 기다리는 갈림길에 얽힌 상대 물고기 id(단짝 갈림길의 곁을 맴도는 물고기). 없으면 비어 있음 */
+  crossroadOther?: number;
   /** 알을 낳고 「알을 키울지(엄마는 아쿠아리움) / 알은 바다에 두고 엄마를 계속 키울지」 대답을 기다리는 중. 그동안 알을 더 낳지 않음 */
   eggPending?: boolean;
   /** 막 부화해 유저가 이름을 지어 주길 기다리는 중(그전까진 임시 이름) */
@@ -291,8 +296,10 @@ export interface LogEvent {
   choiceId?: string;
   /** 갈림길에서 과감한 쪽을 골랐는지(선택 사진에서 소품 쪽에 다가간 모습으로 그림). 옛 로그엔 없음 */
   bold?: boolean;
-  /** 갈림길 결과 문장, 무리를 떠난 이유 문장, 배운 과목 id(lesson), 주운 보물 id(found) */
+  /** 배운 과목 id(lesson), 주운 보물 id(found), 생긴 버릇 id(trait). 언어 기능 전 저장에선 갈림길 결과·무리를 떠난 이유 문장(한국어)·버릇 이름도 여기 */
   outcome?: string;
+  /** 갈림길 결과 문장, 무리를 떠난 이유 문장(두 언어 — 언어를 바꾸면 지난 기록도 바뀐다) */
+  result?: Msg;
   /** 단계가 바뀌었을 때 새 단계 */
   stage?: Stage;
   /** 구경거리 예보의 종류 */
@@ -301,8 +308,8 @@ export interface LogEvent {
   news?: 'adult' | 'left' | 'eaten' | 'moved';
   /** 그 뒤 소식에서 상대를 잡아먹은 물고기 */
   by?: FishRefData;
-  /** 부화했을 때 엄마 이름(대물림) */
-  parentName?: string;
+  /** 부화했을 때 엄마 이름(대물림). 남이 남긴 알이면 「주인의 이름」을 두 언어로. 언어 기능 전 저장은 한국어 글자 */
+  parentName?: string | Msg;
   /** 사건 순간 내 물고기의 색 변이(사진용) */
   myVariant?: VariantId;
 }

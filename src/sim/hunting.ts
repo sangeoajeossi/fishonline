@@ -7,7 +7,7 @@ import { schoolOf } from './schools';
 import { GOALS } from './goals';
 import { pick, random } from './rng';
 import { getSpecies } from './species';
-import type { Fish } from './types';
+import type { Fish, World } from './types';
 import { getZone } from './zones';
 import { noteNeighbor } from './neighbors';
 import { recordLifeCard } from './lifeCards';
@@ -50,29 +50,29 @@ export function canPrey(predator: Fish, prey: Fish, maxRatio: number): boolean {
     && sizeOf(prey) <= sizeOf(predator) * maxRatio;
 }
 
-/** 먹잇감을 잡았다: 죽이고, 양쪽 로그·통계·일생 카드를 남긴다. 잡힌 쪽과 얽힌 단짝·그 뒤 소식도 정리한다 */
-function resolveCatch(ctx: TickContext, predator: Fish, target: Fish): void {
+/** 먹잇감을 잡았다: 죽이고, 양쪽 로그·통계·일생 카드를 남긴다. 잡힌 쪽과 얽힌 단짝·그 뒤 소식도 정리한다(사냥 판정 밖, 단짝 갈림길의 덫에서도 부른다) */
+export function catchPrey(world: World, predator: Fish, target: Fish): void {
   const rival = isRival(predator, target.id) || isRival(target, predator.id);
   target.alive = false;
-  (ctx.world.lastHunts ??= []).push({ predatorId: predator.id, preyId: target.id, caught: true }); // 바다 화면 연출용
+  (world.lastHunts ??= []).push({ predatorId: predator.id, preyId: target.id, caught: true }); // 바다 화면 연출용
   predator.hunger = Math.max(0, predator.hunger - HUNT_SATIATION);
   predator.stats.hunts++;
-  logEvent(ctx.world, target, 'eaten', { other: refOf(predator), rival });
-  logEvent(ctx.world, predator, 'hunted', { other: refOf(target), rival });
-  recordLifeCard(ctx.world, target, 'eaten', refOf(predator));
-  endBuddy(ctx.world, target, 'eaten'); // 잡힌 물고기가 내 물고기의 단짝이었으면 이별
-  tellEaten(ctx.world, target, predator); // 잡힌 물고기가 예전에 내 물고기를 잡아먹은 상대였으면 소식
-  watchKiller(ctx.world, target, predator); // 내 물고기가 잡혔으면 잡은 상대를 지켜보기 시작
-  if (target.owner === 'other') noteNeighbor(ctx.world, 'eaten', refOf(target), { by: refOf(predator) }); // 이웃 소식(기능 7)
-  if (target.owner === 'player') protectYoung(ctx);
+  logEvent(world, target, 'eaten', { other: refOf(predator), rival });
+  logEvent(world, predator, 'hunted', { other: refOf(target), rival });
+  recordLifeCard(world, target, 'eaten', refOf(predator));
+  endBuddy(world, target, 'eaten'); // 잡힌 물고기가 내 물고기의 단짝이었으면 이별
+  tellEaten(world, target, predator); // 잡힌 물고기가 예전에 내 물고기를 잡아먹은 상대였으면 소식
+  watchKiller(world, target, predator); // 내 물고기가 잡혔으면 잡은 상대를 지켜보기 시작
+  if (target.owner === 'other') noteNeighbor(world, 'eaten', refOf(target), { by: refOf(predator) }); // 이웃 소식(기능 7)
+  if (target.owner === 'player') protectYoung(world);
 }
 
 /** 가족을 잃은 내 알과 치어는 한동안 숨죽여서 덜 들킨다 */
-function protectYoung(ctx: TickContext): void {
-  for (const f of ctx.world.fish) {
+function protectYoung(world: World): void {
+  for (const f of world.fish) {
     if (f.owner !== 'player' || !f.alive) continue;
     const stage = stageOf(f);
-    if (stage === 'egg' || stage === 'fry') f.safeUntil = Math.max(f.safeUntil, ctx.world.tick + GRIEF_SAFE_HOURS);
+    if (stage === 'egg' || stage === 'fry') f.safeUntil = Math.max(f.safeUntil, world.tick + GRIEF_SAFE_HOURS);
   }
 }
 
@@ -118,7 +118,7 @@ export function tryHunt(ctx: TickContext, predator: Fish, maxRatio: number): Hun
   const confusion = schoolSize > 1 ? 1 / (1 + SCHOOL_CONFUSION * (schoolSize - 1)) : 1;
   const catchChance = BASE_CATCH * (1 - speedGap) * confusion * traitMult(predator, 'hunt');
   if (random(ctx.world) < catchChance) {
-    resolveCatch(ctx, predator, pickVictim(ctx, predator, target, maxRatio));
+    catchPrey(ctx.world, predator, pickVictim(ctx, predator, target, maxRatio));
     return 'caught';
   }
   resolveEscape(ctx, predator, target);

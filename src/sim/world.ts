@@ -7,7 +7,7 @@ import { addFriendName, removeFriendName } from './friends';
 import { applyGrowth } from './growth';
 import { recordLifeCard } from './lifeCards';
 import { OWNER_NAMES, PET_NAMES } from './names';
-import { bringFriendFish, populateZone } from './others';
+import { bringFriendFish, populateZone, settleSpecies } from './others';
 import { chance, pick, pickWeighted, random } from './rng';
 import { newFish } from './spawn';
 import { RARITY_WEIGHT, SPECIES, getSpecies } from './species';
@@ -16,6 +16,7 @@ import { inheritTrait } from './traits';
 import type { DexEntry, Fish, Goal, ParentInfo, World } from './types';
 import { inheritVariant, rollPlayerVariant } from './variants';
 import { fitsZone, getZone, ZONES } from './zones';
+import { msg, t } from '../i18n';
 
 /** 저장 형식 번호. 형식이 바뀌면 올려서 옛 저장을 버린다 */
 export const WORLD_VERSION = 9; // 9: 한 번에 한 마리만 키우기로 바뀌어 옛 저장(여러 마리)은 새로 시작
@@ -40,6 +41,16 @@ export function createWorld(seed: number): World {
   return world;
 }
 
+/** 옛 저장에 없는 새 종을 들인다: 도감 칸을 만들고, 지금 구역에 살 수 있으면 바로 몇 마리 채운다(새로 시작하지 않아도 새 종이 보이게) */
+export function addMissingSpecies(world: World): void {
+  const zone = getZone(world.zoneId);
+  for (const sp of SPECIES) {
+    if (world.dex[sp.id]) continue;
+    world.dex[sp.id] = { met: false, grown: false, collected: false, variants: [], scenes: {} };
+    if (fitsZone(sp.depth, zone)) settleSpecies(world, sp);
+  }
+}
+
 /** 지금 구역에서 살 수 있는 종 중에서, 흔한 종이 잘 나오게 알의 종을 뽑는다 */
 export function rollEggSpecies(world: World): string {
   const zone = getZone(world.zoneId);
@@ -48,7 +59,7 @@ export function rollEggSpecies(world: World): string {
 
 /** 유저 알 하나를 지금 구역에 놓는다. 종은 부화할 때까지 화면에 안 보인다. 드물게 색 변이가 나온다 */
 export function addPlayerEgg(world: World, speciesId: string): Fish {
-  const fish = newFish(world, 'player', '나', speciesId, world.zoneId);
+  const fish = newFish(world, 'player', t('나', 'Me'), speciesId, world.zoneId);
   fish.hatchAt = world.tick + EGG_HATCH_TICKS;
   fish.name = pickName(world);
   fish.variant = rollPlayerVariant(world);
@@ -186,7 +197,7 @@ export function hatch(world: World, fish: Fish): void {
   world.dex[fish.speciesId].met = true;
   // 다른 유저가 남긴 알이면 「바다사랑의 나리의 알에서」처럼 주인 이름까지
   const parent = fish.parent;
-  logEvent(world, fish, 'hatch', { parentName: parent ? (parent.ownerName ? `${parent.ownerName}의 ${parent.name}` : parent.name) : undefined });
+  logEvent(world, fish, 'hatch', { parentName: parent ? (parent.ownerName ? msg(`${parent.ownerName}의 ${parent.name}`, `${parent.ownerName}'s ${parent.name}`) : parent.name) : undefined });
 }
 
 /** 이름 글자 수 한도 */

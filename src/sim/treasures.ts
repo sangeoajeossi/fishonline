@@ -1,6 +1,7 @@
 // 보물 서랍(기능 5): 내 물고기가 깨어 돌아다니다 가끔 그 구역의 보물을 주워 온다. 보물마다 다른 건 이름·나오는 구역·흔한 정도뿐이라 표로 둔다.
 // 반짝이 줍기(기능 4)도 이 표에서 보물을 고른다.
 import { isOn } from '../features';
+import { t } from '../i18n';
 import { isEgg } from './body';
 import { isAwake, logEvent, type TickContext } from './context';
 import { chance, pickWeighted } from './rng';
@@ -22,28 +23,28 @@ export interface TreasureDef {
 const ANY: readonly number[] = [];
 
 export const TREASURES: readonly TreasureDef[] = [
-  { id: 'snail', name: '작은 소라껍데기', icon: '🐚', zones: ANY, rarity: 'common' },
-  { id: 'pebble', name: '동글 조약돌', icon: '🪨', zones: ANY, rarity: 'common' },
-  { id: 'marble', name: '유리구슬', icon: '🔮', zones: ANY, rarity: 'uncommon' },
-  { id: 'button', name: '누가 잃어버린 단추', icon: '🔘', zones: ANY, rarity: 'uncommon' },
-  { id: 'coral', name: '분홍 산호 조각', icon: '🪸', zones: [0], rarity: 'common' },
-  { id: 'clamshell', name: '알록달록 조개', icon: '🐚', zones: [0], rarity: 'uncommon' },
-  { id: 'pearl', name: '작은 진주', icon: '⚪', zones: [0], rarity: 'rare' },
-  { id: 'feather', name: '떠다니는 깃털', icon: '🪶', zones: [1], rarity: 'common' },
-  { id: 'bottle', name: '편지 든 유리병', icon: '🍾', zones: [1], rarity: 'rare' },
-  { id: 'jelly', name: '해파리 모양 돌', icon: '🎐', zones: [1], rarity: 'uncommon' },
-  { id: 'ribbon', name: '해초 리본', icon: '🎀', zones: [2], rarity: 'common' },
-  { id: 'urchin', name: '빈 성게 껍데기', icon: '🌰', zones: [2], rarity: 'uncommon' },
-  { id: 'leafgem', name: '초록 바다유리', icon: '💚', zones: [2], rarity: 'rare' },
-  { id: 'moss', name: '이끼 낀 돌', icon: '🟢', zones: [3], rarity: 'common' },
-  { id: 'crystal', name: '반짝 수정', icon: '💎', zones: [3], rarity: 'uncommon' },
-  { id: 'key', name: '오래된 열쇠', icon: '🗝️', zones: [3], rarity: 'rare' },
-  { id: 'glowbead', name: '빛나는 구슬', icon: '✨', zones: [4], rarity: 'uncommon' },
-  { id: 'bone', name: '고래 뼈 조각', icon: '🦴', zones: [4], rarity: 'common' },
-  { id: 'star', name: '심해 불가사리', icon: '⭐', zones: [4], rarity: 'rare' },
-  { id: 'obsidian', name: '화산 유리 조각', icon: '⬛', zones: [5], rarity: 'common' },
-  { id: 'anchor', name: '녹슨 작은 닻', icon: '⚓', zones: [5], rarity: 'uncommon' },
-  { id: 'blackpearl', name: '흑진주', icon: '⚫', zones: [5], rarity: 'rare' },
+  { id: 'snail', name: t('작은 소라껍데기', 'Tiny conch shell'), icon: '🐚', zones: ANY, rarity: 'common' },
+  { id: 'pebble', name: t('동글 조약돌', 'Round pebble'), icon: '🪨', zones: ANY, rarity: 'common' },
+  { id: 'marble', name: t('유리구슬', 'Glass marble'), icon: '🔮', zones: ANY, rarity: 'uncommon' },
+  { id: 'button', name: t('누가 잃어버린 단추', "Someone's lost button"), icon: '🔘', zones: ANY, rarity: 'uncommon' },
+  { id: 'coral', name: t('분홍 산호 조각', 'Pink coral bit'), icon: '🪸', zones: [0], rarity: 'common' },
+  { id: 'clamshell', name: t('알록달록 조개', 'Colorful shell'), icon: '🐚', zones: [0], rarity: 'uncommon' },
+  { id: 'pearl', name: t('작은 진주', 'Little pearl'), icon: '⚪', zones: [0], rarity: 'rare' },
+  { id: 'feather', name: t('떠다니는 깃털', 'Drifting feather'), icon: '🪶', zones: [1], rarity: 'common' },
+  { id: 'bottle', name: t('편지 든 유리병', 'Message in a bottle'), icon: '🍾', zones: [1], rarity: 'rare' },
+  { id: 'jelly', name: t('해파리 모양 돌', 'Jellyfish-shaped stone'), icon: '🎐', zones: [1], rarity: 'uncommon' },
+  { id: 'ribbon', name: t('해초 리본', 'Seaweed ribbon'), icon: '🎀', zones: [2], rarity: 'common' },
+  { id: 'urchin', name: t('빈 성게 껍데기', 'Empty urchin shell'), icon: '🌰', zones: [2], rarity: 'uncommon' },
+  { id: 'leafgem', name: t('초록 바다유리', 'Green sea glass'), icon: '💚', zones: [2], rarity: 'rare' },
+  { id: 'moss', name: t('이끼 낀 돌', 'Mossy stone'), icon: '🟢', zones: [3], rarity: 'common' },
+  { id: 'crystal', name: t('반짝 수정', 'Shiny crystal'), icon: '💎', zones: [3], rarity: 'uncommon' },
+  { id: 'key', name: t('오래된 열쇠', 'Old key'), icon: '🗝️', zones: [3], rarity: 'rare' },
+  { id: 'glowbead', name: t('빛나는 구슬', 'Glowing bead'), icon: '✨', zones: [4], rarity: 'uncommon' },
+  { id: 'bone', name: t('고래 뼈 조각', 'Whale bone bit'), icon: '🦴', zones: [4], rarity: 'common' },
+  { id: 'star', name: t('심해 불가사리', 'Deep-sea starfish'), icon: '⭐', zones: [4], rarity: 'rare' },
+  { id: 'obsidian', name: t('화산 유리 조각', 'Volcanic glass shard'), icon: '⬛', zones: [5], rarity: 'common' },
+  { id: 'anchor', name: t('녹슨 작은 닻', 'Rusty little anchor'), icon: '⚓', zones: [5], rarity: 'uncommon' },
+  { id: 'blackpearl', name: t('흑진주', 'Black pearl'), icon: '⚫', zones: [5], rarity: 'rare' },
 ];
 
 const RARITY_WEIGHT: Record<TreasureRarity, number> = { common: 10, uncommon: 4, rare: 1 };

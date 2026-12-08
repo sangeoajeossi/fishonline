@@ -1,7 +1,7 @@
 // 바다의 한 시간(tick 1)을 계산한다. 나중에 서버 배치가 부를 진입점이 이 stepWorld다.
 import { updateAftermath } from './aftermath';
 import { isEgg, stageOf } from './body';
-import { updateBuddies } from './buddies';
+import { buddyGrowthMult, updateBuddies } from './buddies';
 import { createContext, isAwake, logEvent, rebuildZoneIndex, type TickContext } from './context';
 import { maybeOfferCrossroad } from './crossroads';
 import { recordEncounters } from './encounters';
@@ -44,7 +44,7 @@ function updateBody(ctx: TickContext, fish: Fish): void {
   fish.hunger = Math.min(100, fish.hunger + (awake ? HUNGER_AWAKE : HUNGER_ASLEEP));
   if (fish.hunger >= GROW_HUNGER_LIMIT) return;
   const rate = getSpecies(fish.speciesId).growthRate;
-  applyGrowth(ctx.world, fish, rate * GROWTH_MULT * (1 - fish.hunger / 100) * (awake ? 1 : 0.5));
+  applyGrowth(ctx.world, fish, rate * GROWTH_MULT * (1 - fish.hunger / 100) * (awake ? 1 : 0.5) * buddyGrowthMult(fish)); // 단짝과 먹이를 나눠 먹으면 더 잘 자람
 }
 
 /** 바다의 내 성체가 가끔 알을 낳는다. 한 번에 한 마리만 키우므로 알은 바로 생기지 않고, 유저가 「알을 키울지 / 바다에 둘지」 고른다(world.ts의 raiseEgg·leaveEgg). 대답 전엔 더 낳지 않는다 */

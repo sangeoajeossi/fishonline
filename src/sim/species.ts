@@ -1,19 +1,26 @@
 // 종 데이터 표. 종마다 다른 건 수치뿐이라 행동 코드는 공유하고 여기 값만 늘린다.
+import { tx } from '../i18n';
 import type { Rarity, SpeciesDef } from './types';
 
 export const SPECIES: readonly SpeciesDef[] = [
-  { id: 'sardine', name: '정어리', depth: 'shallow', range: 'roamer', schooling: true, diet: 'plankton', active: 'day', adultSize: 20, growthRate: 2.2, hideSkill: 0.2, speed: 0.6, rarity: 'common', color: 0x9fb8c8, npcCount: 10 },
-  { id: 'lanternfish', name: '샛비늘치', depth: 'diel', range: 'roamer', schooling: true, diet: 'plankton', active: 'night', adultSize: 8, growthRate: 2.4, hideSkill: 0.3, speed: 0.5, rarity: 'common', color: 0x6fd3ff, npcCount: 10 },
-  { id: 'clownfish', name: '흰동가리', depth: 'shallow', range: 'resident', schooling: false, diet: 'omnivore', active: 'day', adultSize: 10, growthRate: 2.0, hideSkill: 0.9, speed: 0.3, rarity: 'common', color: 0xff8a3d, npcCount: 3 },
-  { id: 'seahorse', name: '해마', depth: 'shallow', range: 'resident', schooling: false, diet: 'plankton', active: 'day', adultSize: 15, growthRate: 1.6, hideSkill: 0.85, speed: 0.1, rarity: 'uncommon', color: 0xf2d04b, npcCount: 2 },
-  { id: 'mackerel', name: '고등어', depth: 'shallow', range: 'roamer', schooling: true, diet: 'predator', active: 'day', adultSize: 40, growthRate: 1.8, hideSkill: 0.1, speed: 0.8, rarity: 'common', color: 0x4f7fa8, npcCount: 4 },
-  { id: 'lionfish', name: '쏠배감펭', depth: 'shallow', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 35, growthRate: 1.5, hideSkill: 0.5, speed: 0.3, rarity: 'uncommon', color: 0xc8463c, npcCount: 2 },
-  { id: 'octopus', name: '문어', depth: 'both', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 60, growthRate: 1.6, hideSkill: 0.95, speed: 0.5, rarity: 'uncommon', color: 0xb5577e, npcCount: 1 },
-  { id: 'moray', name: '곰치', depth: 'deep', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 120, growthRate: 1.1, hideSkill: 0.9, speed: 0.4, rarity: 'uncommon', color: 0x7b8a3a, npcCount: 1 },
-  { id: 'anglerfish', name: '아귀', depth: 'deep', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 80, growthRate: 1.2, hideSkill: 0.8, speed: 0.2, rarity: 'rare', color: 0x5a4636, npcCount: 1 },
-  { id: 'sunfish', name: '개복치', depth: 'both', range: 'roamer', schooling: false, diet: 'plankton', active: 'day', adultSize: 250, growthRate: 1.0, hideSkill: 0.0, speed: 0.1, rarity: 'rare', color: 0xc9c9d6, npcCount: 1 },
-  { id: 'tuna', name: '참다랑어', depth: 'both', range: 'roamer', schooling: true, diet: 'predator', active: 'day', adultSize: 200, growthRate: 0.9, hideSkill: 0.0, speed: 1.0, rarity: 'rare', color: 0x2d4f8a, npcCount: 2 },
-  { id: 'shark', name: '청상아리', depth: 'both', range: 'roamer', schooling: false, diet: 'predator', active: 'night', adultSize: 300, growthRate: 0.8, hideSkill: 0.0, speed: 0.9, rarity: 'rare', color: 0x5e6f7d, npcCount: 1 },
+  { id: 'sardine', name: { ko: '정어리', en: 'Sardine' }, depth: 'shallow', range: 'roamer', schooling: true, diet: 'plankton', active: 'day', adultSize: 20, growthRate: 2.2, hideSkill: 0.2, speed: 0.6, rarity: 'common', color: 0x9fb8c8, npcCount: 10 },
+  { id: 'lanternfish', name: { ko: '샛비늘치', en: 'Lanternfish' }, depth: 'diel', range: 'roamer', schooling: true, diet: 'plankton', active: 'night', adultSize: 8, growthRate: 2.4, hideSkill: 0.3, speed: 0.5, rarity: 'common', color: 0x6fd3ff, npcCount: 10 },
+  { id: 'clownfish', name: { ko: '흰동가리', en: 'Clownfish' }, depth: 'shallow', range: 'resident', schooling: false, diet: 'omnivore', active: 'day', adultSize: 10, growthRate: 2.0, hideSkill: 0.9, speed: 0.3, rarity: 'common', color: 0xff8a3d, npcCount: 3 },
+  { id: 'seahorse', name: { ko: '해마', en: 'Seahorse' }, depth: 'shallow', range: 'resident', schooling: false, diet: 'plankton', active: 'day', adultSize: 15, growthRate: 1.6, hideSkill: 0.85, speed: 0.1, rarity: 'uncommon', color: 0xf2d04b, npcCount: 2 },
+  { id: 'mackerel', name: { ko: '고등어', en: 'Mackerel' }, depth: 'shallow', range: 'roamer', schooling: true, diet: 'predator', active: 'day', adultSize: 40, growthRate: 1.8, hideSkill: 0.1, speed: 0.8, rarity: 'common', color: 0x4f7fa8, npcCount: 4 },
+  { id: 'lionfish', name: { ko: '쏠배감펭', en: 'Lionfish' }, depth: 'shallow', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 35, growthRate: 1.5, hideSkill: 0.5, speed: 0.3, rarity: 'uncommon', color: 0xc8463c, npcCount: 2 },
+  { id: 'octopus', name: { ko: '문어', en: 'Octopus' }, depth: 'both', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 60, growthRate: 1.6, hideSkill: 0.95, speed: 0.5, rarity: 'uncommon', color: 0xb5577e, npcCount: 1 },
+  { id: 'moray', name: { ko: '곰치', en: 'Moray Eel' }, depth: 'deep', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 120, growthRate: 1.1, hideSkill: 0.9, speed: 0.4, rarity: 'uncommon', color: 0x7b8a3a, npcCount: 1 },
+  { id: 'anglerfish', name: { ko: '아귀', en: 'Anglerfish' }, depth: 'deep', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 80, growthRate: 1.2, hideSkill: 0.8, speed: 0.2, rarity: 'rare', color: 0x5a4636, npcCount: 1 },
+  { id: 'sunfish', name: { ko: '개복치', en: 'Ocean Sunfish' }, depth: 'both', range: 'roamer', schooling: false, diet: 'plankton', active: 'day', adultSize: 250, growthRate: 1.0, hideSkill: 0.0, speed: 0.1, rarity: 'rare', color: 0xc9c9d6, npcCount: 1 },
+  { id: 'tuna', name: { ko: '참다랑어', en: 'Bluefin Tuna' }, depth: 'both', range: 'roamer', schooling: true, diet: 'predator', active: 'day', adultSize: 200, growthRate: 0.9, hideSkill: 0.0, speed: 1.0, rarity: 'rare', color: 0x2d4f8a, npcCount: 2 },
+  // 아래 5종 추가(2026-12): 바닥에 사는 종이 많고(가오리·넙치·붕장어·조피볼락), 살오징어는 밤에 떠오르는 무리
+  { id: 'stingray', name: { ko: '노랑가오리', en: 'Red Stingray' }, depth: 'both', range: 'resident', schooling: false, diet: 'omnivore', active: 'night', adultSize: 100, growthRate: 1.1, hideSkill: 0.85, speed: 0.4, rarity: 'uncommon', color: 0xb07c40, npcCount: 1 },
+  { id: 'flounder', name: { ko: '넙치', en: 'Olive Flounder' }, depth: 'both', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 80, growthRate: 1.3, hideSkill: 0.95, speed: 0.4, rarity: 'uncommon', color: 0x7a5e40, npcCount: 1 },
+  { id: 'conger', name: { ko: '붕장어', en: 'Conger Eel' }, depth: 'both', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 90, growthRate: 1.2, hideSkill: 0.85, speed: 0.4, rarity: 'uncommon', color: 0x8a7e66, npcCount: 1 },
+  { id: 'rockfish', name: { ko: '조피볼락', en: 'Korean Rockfish' }, depth: 'both', range: 'resident', schooling: false, diet: 'predator', active: 'night', adultSize: 50, growthRate: 1.4, hideSkill: 0.7, speed: 0.35, rarity: 'common', color: 0x4a4844, npcCount: 2 },
+  { id: 'squid', name: { ko: '살오징어', en: 'Flying Squid' }, depth: 'diel', range: 'roamer', schooling: true, diet: 'predator', active: 'night', adultSize: 30, growthRate: 2.0, hideSkill: 0.4, speed: 0.8, rarity: 'common', color: 0xd8906c, npcCount: 4 },
+  { id: 'shark', name: { ko: '청상아리', en: 'Shortfin Mako' }, depth: 'both', range: 'roamer', schooling: false, diet: 'predator', active: 'night', adultSize: 300, growthRate: 0.8, hideSkill: 0.0, speed: 0.9, rarity: 'rare', color: 0x5e6f7d, npcCount: 1 },
 ];
 
 /** 알 뽑기 가중치: 흔한 종이 잘 나온다 */
@@ -26,4 +33,9 @@ export function getSpecies(id: string): SpeciesDef {
   const def = byId.get(id);
   if (!def) throw new Error(`알 수 없는 종: ${id}`);
   return def;
+}
+
+/** 지금 언어의 종 이름 */
+export function speciesName(id: string): string {
+  return tx(getSpecies(id).name);
 }

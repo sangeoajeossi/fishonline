@@ -1,5 +1,6 @@
 // 쓰다듬기(기능 3): 어항에서 내 물고기를 누르면 친밀도가 오르고, 배우는 과목이 있으면 진도도 조금 쌓인다(가르치기와 이어짐).
 import { isOn } from '../features';
+import { t } from '../i18n';
 import { isEgg } from '../sim/body';
 import { careOf, tapLesson } from '../sim/lessons';
 import type { Fish, World } from '../sim/types';
@@ -9,10 +10,10 @@ const MAX_AFFECTION = 100;
 
 /** 친밀도 구간 이름(아래 값 이상이면 그 이름) */
 const AFFECTION_LEVELS: readonly { min: number; name: string }[] = [
-  { min: 80, name: '찰떡 사이' },
-  { min: 50, name: '친해졌어요' },
-  { min: 20, name: '익숙해졌어요' },
-  { min: 0, name: '낯가려요' },
+  { min: 80, name: t('찰떡 사이', 'Best pals') },
+  { min: 50, name: t('친해졌어요', 'Close friends') },
+  { min: 20, name: t('익숙해졌어요', 'Getting used to you') },
+  { min: 0, name: t('낯가려요', 'A little shy') },
 ];
 
 /** 친밀도가 이만큼 이상이면 돌아왔을 때 반갑게 마중 나온다 */

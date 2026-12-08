@@ -3,6 +3,7 @@
 // 수조 물고기를 누르면 바다의 정보 창과 같은 모양의 작은 창이 수조 오른쪽 위에 뜬다.
 import { AquariumView, type AquariumContents } from './aquariumView';
 import { infoRow } from './fishInfoPanel';
+import { t } from '../i18n';
 import { el } from './overlay';
 import { fishKind, habitRows, rareMark } from './text';
 
@@ -36,7 +37,7 @@ export class AquariumStage {
     this.close();
     const stage = el('div', 'aq-stage');
     const canvasHost = el('div', 'aq-canvas');
-    const back = el('button', 'btn primary aq-back', '바다로 돌아가기');
+    const back = el('button', 'btn primary aq-back', t('바다로 돌아가기', 'Back to the sea'));
     back.addEventListener('click', () => this.close());
     const info = el('aside', 'aq-info');
     stage.append(canvasHost, back, info);
@@ -62,14 +63,14 @@ export class AquariumStage {
       const mark = rareMark(fish.variant);
       if (mark) title.append(' ', mark);
       const close = el('button', 'btn', '✕');
-      close.title = '닫기';
+      close.title = t('닫기', 'Close');
       close.addEventListener('click', () => info.classList.remove('open'));
       const head = el('div', 'info-head');
       head.append(title, close);
       const body = el('div', 'info-body');
-      body.append(infoRow('이름', fish.name), infoRow('주인', opts.owner));
+      body.append(infoRow(t('이름', 'Name'), fish.name), infoRow(t('주인', 'Owner'), opts.owner));
       const tick = opts.collectedTicks?.[index];
-      if (tick !== undefined) body.append(infoRow('데려온 날', `${Math.floor(tick / 24) + 1}일차`));
+      if (tick !== undefined) body.append(infoRow(t('데려온 날', 'Joined'), t(`${Math.floor(tick / 24) + 1}일차`, `Day ${Math.floor(tick / 24) + 1}`)));
       for (const [label, value] of habitRows(fish.speciesId)) body.append(infoRow(label, value));
       info.replaceChildren(head, body);
       info.classList.add('open');

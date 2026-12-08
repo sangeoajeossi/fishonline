@@ -1,4 +1,5 @@
 // 어항(바다·아쿠아리움)을 화면 가득 키우는 ⛶ 버튼.
+import { t } from '../i18n';
 import { el } from './overlay';
 
 /**
@@ -8,8 +9,8 @@ import { el } from './overlay';
 export function addFullscreenButton(host: HTMLElement, target: () => HTMLElement = () => host): void {
   const btn = el('button', 'btn fullscreen-btn', '⛶');
   btn.type = 'button';
-  btn.title = '전체화면';
-  btn.setAttribute('aria-label', '전체화면');
+  btn.title = t('전체화면', 'Fullscreen');
+  btn.setAttribute('aria-label', btn.title);
   host.append(btn);
   /** 지금 전체화면인 대상(아니면 null) */
   let current: HTMLElement | null = null;
@@ -19,7 +20,7 @@ export function addFullscreenButton(host: HTMLElement, target: () => HTMLElement
     current?.classList.remove('fullscreen');
     current = el;
     current?.classList.add('fullscreen');
-    const label = current ? '전체화면 끄기' : '전체화면';
+    const label = current ? t('전체화면 끄기', 'Exit fullscreen') : t('전체화면', 'Fullscreen');
     btn.title = label;
     btn.setAttribute('aria-label', label);
   };

@@ -1,6 +1,7 @@
 // 가르치기(기능 2): 물고기에게 과목을 골라 주면 깨어 있는 시간마다 진도가 쌓이고, 다 배우면 버릇이나 재주가 생긴다.
 // 과목마다 다른 건 이름·붙는 버릇·재주·배울 수 있는 종뿐이라 표로 둔다. 다른 유저 물고기도 주인이 가르치는 중일 수 있다.
 import { isOn } from '../features';
+import { t } from '../i18n';
 import { isEgg, refOf } from './body';
 import { isAwake, logEvent, type TickContext } from './context';
 import { noteNeighbor } from './neighbors';
@@ -25,14 +26,14 @@ export interface LessonDef {
 const all = () => true;
 
 export const LESSONS: readonly LessonDef[] = [
-  { id: 'hide', name: '숨바꼭질', trait: 'alert', desc: '다 배우면 「눈치 빠름」', fits: all },
-  { id: 'forage', name: '먹이 찾기', trait: 'hearty', desc: '다 배우면 「먹성 좋음」', fits: all },
-  { id: 'explore', name: '탐험', trait: 'bold', desc: '다 배우면 「모험가」', fits: all },
-  { id: 'hunt', name: '사냥 연습', trait: 'hunter', desc: '다 배우면 「사냥꾼」', fits: (sp) => sp.diet !== 'plankton' },
-  { id: 'together', name: '어울리기', trait: 'schooler', desc: '다 배우면 「무리 체질」', fits: (sp) => sp.schooling },
-  { id: 'greet', name: '인사하기', trick: 'hop', desc: '누르면 콩콩 뛰며 인사해요', fits: all },
-  { id: 'spin', name: '빙글 돌기', trick: 'spin', desc: '가끔 제자리에서 빙글 돌아요', fits: all },
-  { id: 'blow', name: '거품 불기', trick: 'bubble', desc: '가끔 거품을 뽀글 불어요', fits: all },
+  { id: 'hide', name: t('숨바꼭질', 'Hide-and-seek'), trait: 'alert', desc: t('다 배우면 「눈치 빠름」', 'Learn it all to become "Sharp-eyed"'), fits: all },
+  { id: 'forage', name: t('먹이 찾기', 'Foraging'), trait: 'hearty', desc: t('다 배우면 「먹성 좋음」', 'Learn it all to become a "Big eater"'), fits: all },
+  { id: 'explore', name: t('탐험', 'Exploring'), trait: 'bold', desc: t('다 배우면 「모험가」', 'Learn it all to become an "Adventurer"'), fits: all },
+  { id: 'hunt', name: t('사냥 연습', 'Hunting practice'), trait: 'hunter', desc: t('다 배우면 「사냥꾼」', 'Learn it all to become a "Hunter"'), fits: (sp) => sp.diet !== 'plankton' },
+  { id: 'together', name: t('어울리기', 'Getting along'), trait: 'schooler', desc: t('다 배우면 「무리 체질」', 'Learn it all to become a "School lover"'), fits: (sp) => sp.schooling },
+  { id: 'greet', name: t('인사하기', 'Saying hi'), trick: 'hop', desc: t('누르면 콩콩 뛰며 인사해요', 'Hops to say hi when tapped'), fits: all },
+  { id: 'spin', name: t('빙글 돌기', 'Spinning'), trick: 'spin', desc: t('가끔 제자리에서 빙글 돌아요', 'Sometimes spins in place'), fits: all },
+  { id: 'blow', name: t('거품 불기', 'Blowing bubbles'), trick: 'bubble', desc: t('가끔 거품을 뽀글 불어요', 'Sometimes blows little bubbles'), fits: all },
 ];
 
 /** 다 배우는 데 필요한 진도 */

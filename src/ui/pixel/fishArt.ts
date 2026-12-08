@@ -20,7 +20,7 @@ const VARIANT_RAMP: Record<Exclude<VariantId, ''>, { dark: number; light: number
 /** 이보다 어두운 점(눈동자·외곽선)은 색을 안 바꾼다 */
 const KEEP_DARK = 50;
 /** 바닥 가까이에서 지내는 종(어항 아래쪽에서만 헤엄침) */
-const LOW_SPECIES = new Set(['clownfish', 'seahorse', 'lionfish', 'octopus', 'moray', 'anglerfish']);
+const LOW_SPECIES = new Set(['clownfish', 'seahorse', 'lionfish', 'octopus', 'moray', 'anglerfish', 'stingray', 'flounder', 'conger', 'rockfish']);
 
 /** 불러 둔 그림 파일의 점 정보. 키 = "종id_단계번호" */
 const sheets = new Map<string, ImageData>();
@@ -44,7 +44,7 @@ function toImageData(img: HTMLImageElement): ImageData {
   return ctx.getImageData(0, 0, img.width, img.height);
 }
 
-/** 게임 시작 전에 종 12개 × 단계 4개 그림 파일을 모두 불러 둔다 */
+/** 게임 시작 전에 모든 종 × 단계 4개 그림 파일을 불러 둔다 */
 export async function loadFishSprites(): Promise<void> {
   const base = import.meta.env.BASE_URL;
   await Promise.all(SPECIES.flatMap((sp) => [0, 1, 2, 3].map(async (i) => {

@@ -1,6 +1,7 @@
 // 방명록(기능 9): 구경 간 아쿠아리움에 인사 스티커를 하나 남기고(주인마다 바다의 하루에 한 번),
 // 바다의 하루가 지날 때마다 가짜 구경꾼이 내 아쿠아리움·내 물고기를 보고 글을 남긴다. 멀티에선 이 파일이 실제 유저 글로 바뀐다.
 import { isOn } from '../features';
+import { t } from '../i18n';
 import { getLesson } from '../sim/lessons';
 import { OWNER_NAMES } from '../sim/names';
 import type { World } from '../sim/types';
@@ -8,7 +9,12 @@ import { SHOP_ITEMS } from './config';
 import type { PlayerMeta } from './save';
 
 /** 남길 수 있는 인사 스티커(자유 글 대신 고른 문장: 멀티에서 나쁜 말 걱정이 없음) */
-export const STICKERS: readonly string[] = ['🐟 물고기가 예뻐요', '🌊 힐링하고 가요', '✨ 꾸민 거 멋져요', '👋 또 놀러 올게요'];
+export const STICKERS: readonly string[] = [
+  t('🐟 물고기가 예뻐요', '🐟 Lovely fish'),
+  t('🌊 힐링하고 가요', '🌊 So relaxing here'),
+  t('✨ 꾸민 거 멋져요', '✨ Great decorating'),
+  t('👋 또 놀러 올게요', "👋 I'll visit again"),
+];
 
 /** 방명록 글 한 줄 */
 export interface GuestNote {
@@ -39,12 +45,30 @@ export function leaveSticker(meta: PlayerMeta, ownerName: string, day: number): 
 /** 구경꾼이 남길 글 후보: 내 아쿠아리움 물고기·장식·액자, 바다에 있는 내 물고기가 배운 재주를 보고 쓴다 */
 function noteIdeas(meta: PlayerMeta, world: Readonly<World>): string[] {
   const ideas: string[] = [];
-  for (const f of world.aquarium) ideas.push(`${f.name} 너무 귀여워요`, `${f.name} 다 키우느라 고생 많으셨겠어요`);
-  if (meta.owned.some((id) => SHOP_ITEMS.some((i) => i.id === id && i.kind === 'decor'))) ideas.push('장식 배치 센스 있어요', '수조 꾸민 거 따라 하고 싶어요', '여기 오면 마음이 편해져요', '보물상자 안에 뭐 들었어요?', '수조 분위기 너무 좋아요');
-  if (meta.frames.length > 0) ideas.push('액자 사진 명장면이네요!', '벽에 건 사진 보고 울컥했어요', '사진 속 그날 이야기 궁금해요', '액자 구경하러 또 올게요');
+  for (const f of world.aquarium) ideas.push(t(`${f.name} 너무 귀여워요`, `${f.name} is so cute`), t(`${f.name} 다 키우느라 고생 많으셨겠어요`, `Raising ${f.name} must have taken real care`));
+  if (meta.owned.some((id) => SHOP_ITEMS.some((i) => i.id === id && i.kind === 'decor'))) {
+    ideas.push(
+      t('장식 배치 센스 있어요', 'Nice taste in decorations'),
+      t('수조 꾸민 거 따라 하고 싶어요', 'I want to copy your aquarium style'),
+      t('여기 오면 마음이 편해져요', 'I feel calm whenever I come here'),
+      t('보물상자 안에 뭐 들었어요?', "What's inside the treasure chest?"),
+      t('수조 분위기 너무 좋아요', 'Love the vibe of this aquarium'),
+    );
+  }
+  if (meta.frames.length > 0) {
+    ideas.push(
+      t('액자 사진 명장면이네요!', 'That framed photo is a best moment!'),
+      t('벽에 건 사진 보고 울컥했어요', 'The photos on the wall got me teary'),
+      t('사진 속 그날 이야기 궁금해요', "I'd love to hear the story behind that photo"),
+      t('액자 구경하러 또 올게요', "I'll come back to see the frames"),
+    );
+  }
   for (const f of world.fish) {
     if (f.owner !== 'player' || !f.alive) continue;
-    for (const id of f.care?.taught ?? []) ideas.push(`바다에서 ${f.name}의 「${getLesson(id)?.name ?? ''}」 봤어요!`);
+    for (const id of f.care?.taught ?? []) {
+      const lesson = getLesson(id)?.name ?? '';
+      ideas.push(t(`바다에서 ${f.name}의 「${lesson}」 봤어요!`, `Saw ${f.name}'s "${lesson}" in the sea!`));
+    }
   }
   return ideas;
 }
@@ -56,7 +80,7 @@ export function runGuestbookDay(meta: PlayerMeta, world: Readonly<World>, day: n
   let added = 0;
   for (const [owner, given] of Object.entries(meta.stickersGiven ?? {})) {
     if (given !== day - 1 || Math.random() >= REPLY_CHANCE) continue;
-    notes.push({ day, from: owner, text: `스티커 고마워요! 저도 구경 왔어요 🐠` });
+    notes.push({ day, from: owner, text: t('스티커 고마워요! 저도 구경 왔어요 🐠', 'Thanks for the sticker! Came to visit too 🐠') });
     added++;
   }
   const ideas = noteIdeas(meta, world);
@@ -76,5 +100,5 @@ export function runGuestbookDay(meta: PlayerMeta, world: Readonly<World>, day: n
 export function takeGuestbookNews(meta: PlayerMeta): string[] {
   const count = meta.guestbookUnread ?? 0;
   meta.guestbookUnread = 0;
-  return count > 0 ? [`📒 방명록에 새 글 ${count}개가 남았어요 (🐠 아쿠아리움에서 보기)`] : [];
+  return count > 0 ? [t(`📒 방명록에 새 글 ${count}개가 남았어요 (🐠 아쿠아리움에서 보기)`, `📒 ${count} new ${count === 1 ? 'note' : 'notes'} in your guestbook (see them in 🐠 Aquarium)`)] : [];
 }

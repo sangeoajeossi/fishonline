@@ -1,5 +1,6 @@
 // 다른 유저(프로토타입에선 가짜 유저)와의 주고받기: 그들의 아쿠아리움을 지어내고, 하루가 지날 때 좋아요·조개 답례를 지어낸다.
 // 멀티로 가면 이 파일이 실제 유저의 데이터와 반응으로 바뀐다.
+import { t } from '../i18n';
 import { PET_NAMES } from '../sim/names';
 import { SPECIES } from '../sim/species';
 import type { AquariumFish } from '../sim/types';
@@ -71,7 +72,7 @@ export function runSocialDay(meta: PlayerMeta, day: number, aquariumSize: number
   for (const [owner, likedDay] of Object.entries(meta.likesGiven)) {
     if (likedDay !== day - 1 || aquariumSize === 0 || Math.random() >= LIKE_BACK_CHANCE) continue;
     meta.likes += 1;
-    news.push(`❤ ${owner}님이 답방해서 좋아요를 눌렀어요`);
+    news.push(t(`❤ ${owner}님이 답방해서 좋아요를 눌렀어요`, `❤ ${owner} paid a return visit and left a like`));
   }
 
   // 조개 답례
@@ -79,7 +80,7 @@ export function runSocialDay(meta: PlayerMeta, day: number, aquariumSize: number
   for (const owner of meta.shellsPending) {
     if (Math.random() < SHELL_REPLY_CHANCE) {
       meta.points += SHELL_REPLY_POINTS;
-      news.push(`🐚 ${owner}님이 조개 답례를 보냈어요 (+${SHELL_REPLY_POINTS}P)`);
+      news.push(t(`🐚 ${owner}님이 조개 답례를 보냈어요 (+${SHELL_REPLY_POINTS}P)`, `🐚 ${owner} sent a shell back (+${SHELL_REPLY_POINTS}P)`));
     } else if (Math.random() < 0.5) {
       still.push(owner); // 하루 더 기다려 본다
     }
@@ -92,7 +93,10 @@ export function runSocialDay(meta: PlayerMeta, day: number, aquariumSize: number
 export function takeVisitNews(meta: PlayerMeta): string[] {
   const sum = meta.visitUnread;
   meta.visitUnread = undefined;
-  return sum && sum.visitors > 0 ? [`🐠 ${sum.visitors}명이 내 아쿠아리움을 구경하고 좋아요 ${sum.liked}개를 남겼어요`] : [];
+  if (!sum || sum.visitors <= 0) return [];
+  const enVisitors = sum.visitors === 1 ? '1 visitor' : `${sum.visitors} visitors`;
+  const enLikes = sum.liked === 1 ? '1 like' : `${sum.liked} likes`;
+  return [t(`🐠 ${sum.visitors}명이 내 아쿠아리움을 구경하고 좋아요 ${sum.liked}개를 남겼어요`, `🐠 ${enVisitors} came to see your Aquarium and left ${enLikes}`)];
 }
 
 /** 오늘 이 주인에게 좋아요를 누를 수 있는지(주인마다 바다의 하루에 한 번) */

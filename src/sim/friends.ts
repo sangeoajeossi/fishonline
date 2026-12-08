@@ -1,4 +1,5 @@
 // 친구: 친구로 넣은 이름의 주인은 물고기가 내 방에 더 자주 들어온다(프로토타입에선 가짜 유저).
+import { t } from '../i18n';
 import { OWNER_NAMES } from './names';
 import { chance, pick } from './rng';
 import type { World } from './types';
@@ -27,6 +28,6 @@ export function removeFriendName(world: World, name: string): void {
 
 /** 새로 들어오는 다른 유저 물고기의 주인 이름을 고른다: 친구가 있으면 가끔 친구, 아니면 아무 유저 */
 export function pickOwnerName(world: World): string {
-  if (world.friends.length > 0 && chance(world, FRIEND_FISH_CHANCE)) return pick(world, world.friends) ?? '누군가';
-  return pick(world, OWNER_NAMES) ?? '누군가';
+  if (world.friends.length > 0 && chance(world, FRIEND_FISH_CHANCE)) return pick(world, world.friends) ?? t('누군가', 'someone');
+  return pick(world, OWNER_NAMES) ?? t('누군가', 'someone');
 }

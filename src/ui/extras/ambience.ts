@@ -1,5 +1,6 @@
 // 잔잔한 바다 소리(기능 10): 위 막대 「🔈 바다 소리」를 누르면 파도처럼 천천히 커졌다 작아지는 물소리와 가끔 뽀글 거품 소리가 난다.
 // 소리 파일 없이 브라우저가 소리를 만들어 낸다(Web Audio). 브라우저 정책상 누르기 전엔 소리가 날 수 없어 켜 둔 상태는 저장하지 않는다.
+import { t } from '../../i18n';
 import { el } from '../overlay';
 import type { ExtrasDeps } from './deps';
 
@@ -13,9 +14,9 @@ const BUBBLE_GAP_RANGE = 4;
 
 export function mountAmbience({ topBar }: ExtrasDeps): void {
   const sound = new SeaSound();
-  const label = () => (sound.playing ? '바다 소리 끄기' : '바다 소리 켜기');
+  const label = () => (sound.playing ? t('바다 소리 끄기', 'Sea sounds off') : t('바다 소리 켜기', 'Sea sounds on'));
   const btn = el('button', 'btn ghost', label());
-  btn.title = '파도·거품 소리를 켜고 꺼요';
+  btn.title = t('파도·거품 소리를 켜고 꺼요', 'Turn wave and bubble sounds on or off');
   btn.addEventListener('click', () => {
     if (sound.playing) sound.stop();
     else sound.start();

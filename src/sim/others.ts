@@ -9,7 +9,7 @@ import { noteNeighbor } from './neighbors';
 import { dressNeighbor } from './neighborTraits';
 import { newFish } from './spawn';
 import { SPECIES } from './species';
-import type { Fish, World } from './types';
+import type { Fish, SpeciesDef, World } from './types';
 import { rollOtherVariant } from './variants';
 import { fitsZone, fittingZoneCount, getZone } from './zones';
 
@@ -58,13 +58,17 @@ export function populateZone(world: World): void {
   const zone = getZone(world.zoneId);
   world.zoneTargets = {};
   for (const sp of SPECIES) {
-    if (!fitsZone(sp.depth, zone)) continue;
-    const share = (sp.npcCount / fittingZoneCount(sp.depth)) * ZONE_CROWD * (sp.schooling ? SCHOOLING_BONUS : 1);
-    const target = Math.floor(share) + (chance(world, share % 1) ? 1 : 0);
-    if (target <= 0) continue;
-    world.zoneTargets[sp.id] = target;
-    for (let i = 0; i < target; i++) spawnOther(world, sp.id, 15, 100);
+    if (fitsZone(sp.depth, zone)) settleSpecies(world, sp);
   }
+}
+
+/** 지금 구역에 이 종이 몇 마리 살지 정하고 그만큼 채운다(구역을 채울 때, 옛 저장에 새로 생긴 종을 들일 때) */
+export function settleSpecies(world: World, sp: SpeciesDef): void {
+  const share = (sp.npcCount / fittingZoneCount(sp.depth)) * ZONE_CROWD * (sp.schooling ? SCHOOLING_BONUS : 1);
+  const target = Math.floor(share) + (chance(world, share % 1) ? 1 : 0);
+  if (target <= 0) return;
+  world.zoneTargets[sp.id] = target;
+  for (let i = 0; i < target; i++) spawnOther(world, sp.id, 15, 100);
 }
 
 /** 한 시간마다: 죽은 물고기를 치우고, 성체 일부는 주인이 데려가고, 빈자리엔 새 유저의 어린 물고기가 들어온다 */

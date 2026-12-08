@@ -2,11 +2,12 @@
 import type { GameSession } from '../game/session';
 import { isEgg } from '../sim/body';
 import type { Digest, FishDigest } from '../sim/digest';
-import { getSpecies } from '../sim/species';
+import { speciesName } from '../sim/species';
 import { noticedForecasts } from '../sim/forecasts';
 import { forecastClass } from './forecastBanner';
 import { buildLifeCard } from './lifeCardView';
 import { narrate } from './narration';
+import { t } from '../i18n';
 import { el } from './overlay';
 import { buildPhotoCard, pinButton, type PhotoSubject } from './photoView';
 import { dayLabel, findFishRef, forecastDueTick, forecastText, pendingPrompt } from './text';
@@ -25,7 +26,10 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
   const root = el('div', 'digest');
   const hours = digest.toTick - digest.fromTick;
   root.append(el('p', 'narration', narrate(world, digest)));
-  root.append(el('p', 'muted', `${dayLabel(digest.fromTick)} → ${dayLabel(digest.toTick)} (${hours}시간)`));
+  root.append(el('p', 'muted', t(
+    `${dayLabel(digest.fromTick)} → ${dayLabel(digest.toTick)} (${hours}시간)`,
+    `${dayLabel(digest.fromTick)} → ${dayLabel(digest.toTick)} (${hours}h)`,
+  )));
 
   // 다른 유저 소식(좋아요·답방·조개 답례)
   if (news.length > 0) {
@@ -39,7 +43,7 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
     const node = section(session, digest);
     if (node) root.append(node);
   }
-  if (digest.fish.length === 0) root.append(el('p', '', '바다는 조용히 흘러갔어요. 특별한 일은 없었어요.'));
+  if (digest.fish.length === 0) root.append(el('p', '', t('바다는 조용히 흘러갔어요. 특별한 일은 없었어요.', 'The sea drifted by quietly. Nothing special happened.')));
   for (const fd of digest.fish) root.append(fishBlock(session, fd));
 
   // 대답을 기다리는 갈림길: 오른쪽 목록에서 고르게 안내
@@ -47,10 +51,14 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
   const waiting = world.fish.filter((f) => f.owner === 'player' && f.alive && !isEgg(f) && (f.pendingChoice || f.eggPending || f.unnamed));
   if (waiting.length > 0) {
     const box = el('div', 'digest-waiting');
-    box.append(el('h4', '', '❓ 선택을 기다리는 물고기'));
+    box.append(el('h4', '', t('❓ 선택을 기다리는 물고기', '❓ Fish waiting for you')));
     // 이름을 아직 안 지었으면 이름 대신 「새로 태어난 물고기」
-    for (const f of waiting) box.append(el('div', '', `${f.unnamed ? '새로 태어난 물고기' : f.name}: ${f.pendingChoice ? pendingPrompt(world, f) : f.eggPending ? '알을 낳았어요 — 키울지 바다에 둘지' : '이름을 지어 주세요'}`));
-    box.append(el('div', 'muted small', '오른쪽 내 물고기 목록에서 골라 주세요'));
+    for (const f of waiting) box.append(el('div', '', `${f.unnamed ? t('새로 태어난 물고기', 'Newborn fish') : f.name}: ${f.pendingChoice
+      ? pendingPrompt(world, f)
+      : f.eggPending
+        ? t('알을 낳았어요 — 키울지 바다에 둘지', 'Laid an egg — raise it or leave it in the sea?')
+        : t('이름을 지어 주세요', 'Please give me a name')}`));
+    box.append(el('div', 'muted small', t('오른쪽 내 물고기 목록에서 골라 주세요', 'Choose in My Fish on the right')));
     root.append(box);
   }
   return root;
@@ -62,7 +70,7 @@ function fishBlock(session: GameSession, fd: FishDigest): HTMLElement {
   const block = el('div', 'digest-fish');
   const died = fd.highlights.some((e) => e.type === 'eaten');
   if (died) block.classList.add('dead');
-  block.append(el('h4', '', ref ? `${ref.name} (${getSpecies(ref.speciesId).name})` : '물고기'));
+  block.append(el('h4', '', ref ? `${ref.name} (${speciesName(ref.speciesId)})` : t('물고기', 'Fish')));
 
   // 중요한 사건은 사진으로
   if (ref) {
@@ -76,11 +84,12 @@ function fishBlock(session: GameSession, fd: FishDigest): HTMLElement {
   const huntEntries = Object.entries(fd.hunts);
   if (huntEntries.length > 0) {
     const total = huntEntries.reduce((s, [, n]) => s + n, 0);
-    parts.push(`사냥 ${total}번 (${huntEntries.map(([id, n]) => `${getSpecies(id).name} ${n}`).join(', ')})`);
+    const huntList = huntEntries.map(([id, n]) => `${speciesName(id)} ${n}`).join(', ');
+    parts.push(t(`사냥 ${total}번 (${huntList})`, `Hunts ${total} (${huntList})`));
   }
-  if (fd.misses > 0) parts.push(`놓친 사냥 ${fd.misses}번`);
-  if (fd.escapes > 0) parts.push(`위기 ${fd.escapes}번 넘김`);
-  if (fd.dangers > 0) parts.push(`포식자 근처 ${fd.dangers}번`);
+  if (fd.misses > 0) parts.push(t(`놓친 사냥 ${fd.misses}번`, `Missed hunts ${fd.misses}`));
+  if (fd.escapes > 0) parts.push(t(`위기 ${fd.escapes}번 넘김`, `Close calls survived ${fd.escapes}`));
+  if (fd.dangers > 0) parts.push(t(`포식자 근처 ${fd.dangers}번`, `Near predators ${fd.dangers}`));
   if (parts.length > 0) block.append(el('div', 'muted small', parts.join(' · ')));
 
   // 이번에 삶을 마쳤으면 일생 카드를 바로 보여 준다

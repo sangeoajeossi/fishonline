@@ -1,4 +1,5 @@
 // 명장면 도감: 종마다 채울 장면 칸을 정하고, 그 종으로 그 사건을 처음 겪으면 칸에 적어 둔다.
+import { t } from '../i18n';
 import { getSpecies } from './species';
 import type { Fish, ForecastKindId, LogEvent, LogType, SpeciesDef, World } from './types';
 
@@ -18,18 +19,18 @@ interface SlotDef extends SceneSlot {
 const all = () => true;
 
 const SLOTS: readonly SlotDef[] = [
-  { id: 'hatch', label: '첫 헤엄', type: 'hatch', fits: all },
-  { id: 'escaped', label: '아슬아슬 도망', type: 'escaped', fits: all },
-  { id: 'hunted', label: '사냥', type: 'hunted', fits: (sp) => sp.diet !== 'plankton' },
-  { id: 'schoolJoin', label: '무리', type: 'schoolJoin', fits: (sp) => sp.schooling },
-  { id: 'buddyJoin', label: '단짝', type: 'buddyJoin', fits: all },
-  { id: 'trait', label: '버릇', type: 'trait', fits: all },
-  { id: 'forecastPass', label: '포식자 무리를 버팀', type: 'forecastPass', fits: all },
-  { id: 'bloom', label: '플랑크톤 대번식', type: 'spectacle', kind: 'bloom', fits: all },
-  { id: 'glow', label: '야광 바다', type: 'spectacle', kind: 'glow', fits: all },
-  { id: 'whale', label: '고래상어', type: 'spectacle', kind: 'whale', fits: all },
-  { id: 'adult', label: '성체', type: 'adult', fits: all },
-  { id: 'laidEgg', label: '알', type: 'laidEgg', fits: all },
+  { id: 'hatch', label: t('첫 헤엄', 'First swim'), type: 'hatch', fits: all },
+  { id: 'escaped', label: t('아슬아슬 도망', 'Close escape'), type: 'escaped', fits: all },
+  { id: 'hunted', label: t('사냥', 'Hunt'), type: 'hunted', fits: (sp) => sp.diet !== 'plankton' },
+  { id: 'schoolJoin', label: t('무리', 'School'), type: 'schoolJoin', fits: (sp) => sp.schooling },
+  { id: 'buddyJoin', label: t('단짝', 'Buddy'), type: 'buddyJoin', fits: all },
+  { id: 'trait', label: t('버릇', 'Quirk'), type: 'trait', fits: all },
+  { id: 'forecastPass', label: t('포식자 무리를 버팀', 'Outlasted a predator pack'), type: 'forecastPass', fits: all },
+  { id: 'bloom', label: t('플랑크톤 대번식', 'Plankton bloom'), type: 'spectacle', kind: 'bloom', fits: all },
+  { id: 'glow', label: t('야광 바다', 'Glowing sea'), type: 'spectacle', kind: 'glow', fits: all },
+  { id: 'whale', label: t('고래상어', 'Whale shark'), type: 'spectacle', kind: 'whale', fits: all },
+  { id: 'adult', label: t('성체', 'Adult'), type: 'adult', fits: all },
+  { id: 'laidEgg', label: t('알', 'Egg'), type: 'laidEgg', fits: all },
 ];
 
 /** 이 종의 명장면 칸들 */

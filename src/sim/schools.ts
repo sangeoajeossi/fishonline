@@ -4,6 +4,7 @@ import { isEgg, refOf, stageOf } from './body';
 import { logEvent, type TickContext } from './context';
 import { getSpecies } from './species';
 import type { Fish, Stage, World } from './types';
+import { msg } from '../i18n';
 
 /** 같은 종인 다른 유저 물고기가 이만큼은 있어야 무리가 된다 */
 export const SCHOOL_MIN_OTHERS = 2;
@@ -65,6 +66,6 @@ export function updateSchools(ctx: TickContext): void {
     const others = sameSpeciesOthers(ctx.world, fish).length;
     if (others >= SCHOOL_MIN_OTHERS && fish.hunger < LEAVE_HUNGER) continue;
     fish.inSchool = false;
-    logEvent(ctx.world, fish, 'schoolLeft', { outcome: others < SCHOOL_MIN_OTHERS ? '무리가 흩어져서 다시 혼자가 됐어요' : '배가 고파서 무리를 떠나 먹이를 찾아요' });
+    logEvent(ctx.world, fish, 'schoolLeft', { result: others < SCHOOL_MIN_OTHERS ? msg('무리가 흩어져서 다시 혼자가 됐어요', 'The school scattered. Alone again') : msg('배가 고파서 무리를 떠나 먹이를 찾아요', 'Too hungry to stay. Left the school to find food') });
   }
 }

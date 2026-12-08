@@ -3,6 +3,7 @@ import { DEFAULT_TAG_COLOR } from '../game/config';
 import type { GameSession } from '../game/session';
 import { ownedDecor, tagColor } from '../game/shop';
 import { canLike, ownerAquarium } from '../game/social';
+import { t } from '../i18n';
 import type { AquariumStage } from './aquariumStage';
 import { el, toast } from './overlay';
 import { buildPhoto } from './photoView';
@@ -33,7 +34,10 @@ export function useAquariumStage(s: AquariumStage): void {
 export function openMyAquarium(session: GameSession): void {
   const list = session.state.aquarium;
   const wrap = el('div', 'aq-side-body');
-  const info = list.length > 0 ? `컬렉션 ${list.length}마리, 받은 좋아요 ${session.profile.likes}개` : '아직 데려온 물고기가 없어요. 바다에서 성체까지 키워 보세요.';
+  const likesGot = session.profile.likes;
+  const info = list.length > 0
+    ? t(`컬렉션 ${list.length}마리, 받은 좋아요 ${likesGot}개`, `Collection: ${list.length} fish · ${likesGot} ${likesGot === 1 ? 'like' : 'likes'} received`)
+    : t('아직 데려온 물고기가 없어요. 바다에서 성체까지 키워 보세요.', 'No fish here yet. Raise one to an adult in the sea.');
   wrap.append(el('p', 'muted', info));
   // 벽에 건 사진 액자(앨범에서 고른 것)
   const frames = session.profile.frames;
@@ -46,11 +50,11 @@ export function openMyAquarium(session: GameSession): void {
     }
     wrap.append(wall);
   } else {
-    wrap.append(el('p', 'muted small', '앨범에서 사진을 액자에 걸면 여기 벽에 걸려 구경꾼이 봐요'));
+    wrap.append(el('p', 'muted small', t('앨범에서 사진을 액자에 걸면 여기 벽에 걸려 구경꾼이 봐요', 'Frame photos from your Album to hang them here for visitors')));
   }
   appendSections(wrap, session, null);
   stage?.show({
-    title: '내 아쿠아리움', side: wrap, owner: '나',
+    title: t('내 아쿠아리움', 'My Aquarium'), side: wrap, owner: t('나', 'Me'),
     contents: { fish: list, decor: ownedDecor(session.profile), tagColor: tagColor(session.profile) },
     collectedTicks: list.map((f) => f.collectedTick),
   });
@@ -63,22 +67,22 @@ export function openVisit(session: GameSession, ownerName: string): void {
   const row = el('div', 'visit-row');
   let likes = aquarium.likes;
   const count = el('span', 'muted', '');
-  const btn = el('button', 'btn primary', '좋아요');
+  const btn = el('button', 'btn primary', t('좋아요', 'Like'));
   const refresh = () => {
-    count.textContent = `컬렉션 ${aquarium.fish.length}마리, 좋아요 ${likes}`;
+    count.textContent = t(`컬렉션 ${aquarium.fish.length}마리, 좋아요 ${likes}`, `Collection: ${aquarium.fish.length} fish · Likes ${likes}`);
     const can = canLike(session.profile, ownerName, session.day);
     btn.disabled = !can;
-    btn.textContent = can ? '좋아요' : '오늘은 눌렀어요';
+    btn.textContent = can ? t('좋아요', 'Like') : t('오늘은 눌렀어요', 'Liked today');
   };
   btn.addEventListener('click', () => {
     if (!session.giveLike(ownerName)) return;
     likes++;
     refresh();
-    toast(`${ownerName}님의 아쿠아리움에 좋아요를 남겼어요`);
+    toast(t(`${ownerName}님의 아쿠아리움에 좋아요를 남겼어요`, `Left a like on ${ownerName}'s Aquarium`));
   });
   refresh();
   row.append(count, btn);
   wrap.append(row);
   appendSections(wrap, session, ownerName);
-  stage?.show({ title: `${ownerName}님의 아쿠아리움`, side: wrap, owner: ownerName, contents: { fish: aquarium.fish, decor: aquarium.decor, tagColor: DEFAULT_TAG_COLOR } });
+  stage?.show({ title: t(`${ownerName}님의 아쿠아리움`, `${ownerName}'s Aquarium`), side: wrap, owner: ownerName, contents: { fish: aquarium.fish, decor: aquarium.decor, tagColor: DEFAULT_TAG_COLOR } });
 }

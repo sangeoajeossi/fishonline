@@ -3,6 +3,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { affectionOf } from '../../game/care';
 import { isFollowed } from '../../game/follow';
+import { t } from '../../i18n';
 import { isThreat, noticedForecasts } from '../../sim/forecasts';
 import { getLesson } from '../../sim/lessons';
 import { getSpecies } from '../../sim/species';
@@ -29,21 +30,37 @@ const awakeNow = (fish: Fish, world: Readonly<World>) => (getSpecies(fish.specie
 
 /** 버릇별 혼잣말 */
 const TRAIT_LINES: Record<string, string> = {
-  alert: '(두리번두리번)', hunter: '(사냥감 어디 없나…)', bold: '(저 너머엔 뭐가 있을까?)', schooler: '(다 같이 가자!)', hearty: '(냠냠, 더 없나?)',
+  alert: t('(두리번두리번)', '(looking around…)'),
+  hunter: t('(사냥감 어디 없나…)', '(any prey nearby…?)'),
+  bold: t('(저 너머엔 뭐가 있을까?)', "(what's out there?)"),
+  schooler: t('(다 같이 가자!)', "(let's all go together!)"),
+  hearty: t('(냠냠, 더 없나?)', '(nom nom, any more?)'),
 };
 
 const RULES: readonly ChatRule[] = [
-  { when: (f) => f.hunger >= 60, lines: () => ['배고파…', '(밥 생각뿐이야)'] },
-  { when: (f, w) => !awakeNow(f, w), lines: () => ['졸려… zZ', '(꾸벅꾸벅)', '(지금은 쉬는 시간)'] },
-  { when: (f) => f.owner === 'player' && affectionOf(f) >= 50, lines: () => ['(주인이다!)', '오늘도 와 줬네', '(꼬리 살랑살랑)'] },
-  { when: (f) => f.owner === 'player' && affectionOf(f) < 20, lines: () => ['(누구지…?)', '(살짝 경계 중)'] },
-  { when: (f) => !!f.care?.lesson, lines: (f) => [`(${getLesson(f.care?.lesson ?? '')?.name ?? ''} 연습 중…)`, '(오늘도 열심히!)'] },
-  { when: (f) => (f.care?.taught.length ?? 0) > 0 && f.owner === 'other', lines: (f) => [`(주인한테 「${getLesson(f.care?.taught[0] ?? '')?.name ?? ''}」 배웠지롱)`] },
-  { when: (f) => !!f.buddy, lines: (f) => [`(${f.buddy?.ref.name ?? ''} 옆이 좋아)`, '(같이 있으니 든든해)'] },
+  { when: (f) => f.hunger >= 60, lines: () => [t('배고파…', 'So hungry…'), t('(밥 생각뿐이야)', '(thinking only of food)')] },
+  { when: (f, w) => !awakeNow(f, w), lines: () => [t('졸려… zZ', 'Sleepy… zZ'), t('(꾸벅꾸벅)', '(nod… nod…)'), t('(지금은 쉬는 시간)', "(it's rest time now)")] },
+  { when: (f) => f.owner === 'player' && affectionOf(f) >= 50, lines: () => [t('(주인이다!)', "(it's my human!)"), t('오늘도 와 줬네', 'You came again today'), t('(꼬리 살랑살랑)', '(swish swish)')] },
+  { when: (f) => f.owner === 'player' && affectionOf(f) < 20, lines: () => [t('(누구지…?)', "(who's that…?)"), t('(살짝 경계 중)', '(a little wary)')] },
+  {
+    when: (f) => !!f.care?.lesson,
+    lines: (f) => {
+      const name = getLesson(f.care?.lesson ?? '')?.name ?? '';
+      return [t(`(${name} 연습 중…)`, `(practicing ${name}…)`), t('(오늘도 열심히!)', '(doing my best today!)')];
+    },
+  },
+  {
+    when: (f) => (f.care?.taught.length ?? 0) > 0 && f.owner === 'other',
+    lines: (f) => {
+      const name = getLesson(f.care?.taught[0] ?? '')?.name ?? '';
+      return [t(`(주인한테 「${name}」 배웠지롱)`, `(my human taught me "${name}", hehe)`)];
+    },
+  },
+  { when: (f) => !!f.buddy, lines: (f) => [t(`(${f.buddy?.ref.name ?? ''} 옆이 좋아)`, `(I like being next to ${f.buddy?.ref.name ?? ''})`), t('(같이 있으니 든든해)', '(feels safe together)')] },
   { when: (f) => f.traits.some((id) => TRAIT_LINES[id]), lines: (f) => f.traits.flatMap((id) => TRAIT_LINES[id] ?? []) },
-  { when: (_f, w) => noticedForecasts(w).some(isThreat), lines: () => ['(왠지 불안해…)', '(물살이 이상해)'] },
-  { when: (f) => f.owner === 'other', lines: () => ['(여기 물 좋다~)', '(오늘은 어디 가 볼까)', '(처음 보는 애가 있네?)'] },
-  { when: () => true, lines: () => ['(뽀글뽀글)', '(물살이 기분 좋아)', '(모래가 반짝였어)', '(휴~)'] },
+  { when: (_f, w) => noticedForecasts(w).some(isThreat), lines: () => [t('(왠지 불안해…)', '(feeling uneasy…)'), t('(물살이 이상해)', '(the current feels odd)')] },
+  { when: (f) => f.owner === 'other', lines: () => [t('(여기 물 좋다~)', '(nice water here~)'), t('(오늘은 어디 가 볼까)', '(where to today?)'), t('(처음 보는 애가 있네?)', "(who's the new kid?)")] },
+  { when: () => true, lines: () => [t('(뽀글뽀글)', '(blub blub)'), t('(물살이 기분 좋아)', '(the current feels nice)'), t('(모래가 반짝였어)', '(the sand sparkled)'), t('(휴~)', '(phew~)')] },
 ];
 
 export function mountChatter({ tank }: ExtrasDeps): void {
@@ -95,7 +112,7 @@ class Chatter {
     const fish = pool[Math.floor(Math.random() * pool.length)];
     if (!fish) return;
     const lines = RULES.filter((r) => r.when(fish, world)).flatMap((r) => r.lines(fish));
-    this.say(fish.id, lines[Math.floor(Math.random() * lines.length)] ?? '(뽀글)');
+    this.say(fish.id, lines[Math.floor(Math.random() * lines.length)] ?? t('(뽀글)', '(blub)'));
   }
 
   private say(fishId: number, line: string): void {

@@ -5,6 +5,7 @@ import type { GameSession } from '../game/session';
 import { stageOf } from '../sim/body';
 import { isRival } from '../sim/rivals';
 import type { Fish } from '../sim/types';
+import { t } from '../i18n';
 import { el } from './overlay';
 import type { TankView } from './tankView';
 import { STAGE_LABEL, fishKind, habitRows, rareMark } from './text';
@@ -81,7 +82,7 @@ export class FishInfoPanel {
     // 맨 위: 종 이름(크게)·자란 정도·닫기
     const head = el('div', 'info-head');
     const closeBtn = el('button', 'btn', '✕');
-    closeBtn.title = '닫기';
+    closeBtn.title = t('닫기', 'Close');
     closeBtn.addEventListener('click', () => this.close());
     const title = el('h3', 'info-title', fishKind(fish.speciesId, fish.variant));
     const mark = rareMark(fish.variant); // 희귀 색이면 종 이름 옆에 ✨
@@ -90,12 +91,12 @@ export class FishInfoPanel {
 
     // 「항목: 값」 줄들
     const body = el('div', 'info-body');
-    body.append(infoRow('이름', fish.name), infoRow('주인', `${fish.ownerName}${fish.friend ? ' (★ 친구)' : ''}`));
+    body.append(infoRow(t('이름', 'Name'), fish.name), infoRow(t('주인', 'Owner'), `${fish.ownerName}${fish.friend ? t(' (★ 친구)', ' (★ Friend)') : ''}`));
     for (const [label, value] of habitRows(fish.speciesId)) body.append(infoRow(label, value));
     // 나와의 관계: 라이벌·단짝
     const mine = world.fish.filter((m) => m.owner === 'player' && m.alive);
-    if (mine.some((m) => isRival(m, fish.id))) body.append(infoRow('관계', '내 물고기의 라이벌'));
-    if (mine.some((m) => m.buddy?.ref.id === fish.id)) body.append(infoRow('관계', '내 물고기의 단짝'));
+    if (mine.some((m) => isRival(m, fish.id))) body.append(infoRow(t('관계', 'Bond'), t('내 물고기의 라이벌', "My fish's rival")));
+    if (mine.some((m) => m.buddy?.ref.id === fish.id)) body.append(infoRow(t('관계', 'Bond'), t('내 물고기의 단짝', "My fish's buddy")));
     // 덧붙인 기능의 칸(버릇·재주 줄, 지켜보기 버튼): 버튼은 아래 버튼 줄로 모은다
     const buttons = el('div', 'info-buttons');
     for (const part of this.parts) {
@@ -104,8 +105,8 @@ export class FishInfoPanel {
       if (node instanceof HTMLButtonElement) buttons.append(node);
       else body.append(node);
     }
-    const visit = el('button', 'btn primary', '아쿠아리움 구경');
-    visit.title = `${fish.ownerName}님의 아쿠아리움`;
+    const visit = el('button', 'btn primary', t('아쿠아리움 구경', 'Visit Aquarium'));
+    visit.title = t(`${fish.ownerName}님의 아쿠아리움`, `${fish.ownerName}'s Aquarium`);
     visit.addEventListener('click', () => {
       const owner = fish.ownerName;
       this.close(); // 수조를 보는 동안엔 수조 정보가 그 자리에 들어간다

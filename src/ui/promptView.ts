@@ -4,6 +4,7 @@ import type { GameSession } from '../game/session';
 import { getCrossroad } from '../sim/crossroads';
 import type { Fish } from '../sim/types';
 import { NAME_MAX } from '../sim/world';
+import { t } from '../i18n';
 import { el, onModalClose, openModal, toast } from './overlay';
 import { buildPhotoCard, pinButton } from './photoView';
 import { josa, pendingPrompt, speciesLabel } from './text';
@@ -69,41 +70,41 @@ export class PromptView {
     const input = el('input', 'text-input');
     input.maxLength = NAME_MAX;
     input.value = this.session.suggestName();
-    input.setAttribute('aria-label', '물고기 이름');
-    const save = el('button', 'btn primary', '이 이름으로');
+    input.setAttribute('aria-label', t('물고기 이름', 'Fish name'));
+    const save = el('button', 'btn primary', t('이 이름으로', 'Use this name'));
     const submit = () => {
       const name = input.value.trim().slice(0, NAME_MAX);
-      if (this.session.nameFish(fish.id, input.value)) toast(`이름을 「${name}」(으)로 지었어요`);
-      else toast('이름을 한 글자 이상 적어 주세요');
+      if (this.session.nameFish(fish.id, input.value)) toast(t(`이름을 「${name}」(으)로 지었어요`, `Named it "${name}"`));
+      else toast(t('이름을 한 글자 이상 적어 주세요', 'Please type at least one letter'));
     };
     save.addEventListener('click', submit);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
     const row = el('div', 'prompt-name');
     row.append(input, save);
     return [
-      el('h2', 'prompt-title', `${josa(speciesLabel(fish), '이', '가')} 태어났어요`),
-      el('p', 'prompt-text', '이름을 지어 주세요. 바다 소식과 사진에 이 이름으로 남아요.'),
+      el('h2', 'prompt-title', t(`${josa(speciesLabel(fish), '이', '가')} 태어났어요`, `A ${speciesLabel(fish)} was born!`)),
+      el('p', 'prompt-text', t('이름을 지어 주세요. 바다 소식과 사진에 이 이름으로 남아요.', 'Give it a name. It will appear in the Sea Log and photos.')),
       row,
     ];
   }
 
   /** 알을 낳았을 때: 엄마는 아쿠아리움으로 보내고 알을 키울지, 알은 바다에 두고 엄마를 계속 키울지 */
   private eggAsk(fish: Fish): HTMLElement[] {
-    const raise = el('button', 'btn primary', `${josa(fish.name, '은', '는')} 아쿠아리움으로 보내고 알을 키우기`);
+    const raise = el('button', 'btn primary', t(`${josa(fish.name, '은', '는')} 아쿠아리움으로 보내고 알을 키우기`, `Send ${fish.name} to the Aquarium, raise the egg`));
     raise.addEventListener('click', () => {
       this.session.raiseEgg(fish.id);
-      toast(`${josa(fish.name, '이', '가')} 아쿠아리움에 들어가고, 새 알을 키워요`);
+      toast(t(`${josa(fish.name, '이', '가')} 아쿠아리움에 들어가고, 새 알을 키워요`, `${fish.name} moved into the Aquarium. Now raising the new egg`));
     });
-    const leave = el('button', 'btn', `알은 바다에 두고 ${fish.name} 계속 키우기`);
+    const leave = el('button', 'btn', t(`알은 바다에 두고 ${fish.name} 계속 키우기`, `Leave the egg in the sea, keep raising ${fish.name}`));
     leave.addEventListener('click', () => {
       this.session.leaveEgg(fish.id);
-      toast('알을 바다에 두었어요. 누군가 알 찾기로 발견할지도 몰라요');
+      toast(t('알을 바다에 두었어요. 누군가 알 찾기로 발견할지도 몰라요', 'Left the egg in the sea. Someone may find it with Find an Egg'));
     });
     const actions = el('div', 'prompt-actions');
     actions.append(raise, leave);
     return [
-      el('h2', 'prompt-title', `${josa(fish.name, '이', '가')} 알을 낳았어요`),
-      el('p', 'prompt-text', '한 번에 한 마리만 키울 수 있어요. 어떻게 할까요?'),
+      el('h2', 'prompt-title', t(`${josa(fish.name, '이', '가')} 알을 낳았어요`, `${fish.name} laid an egg!`)),
+      el('p', 'prompt-text', t('한 번에 한 마리만 키울 수 있어요. 어떻게 할까요?', 'You can raise only one fish at a time. What will you do?')),
       actions,
     ];
   }
@@ -116,13 +117,13 @@ export class PromptView {
       b.addEventListener('click', () => {
         const result = this.session.chooseCrossroad(fish.id, i);
         // 단짝이 되는 등 다른 종류의 사건이어도 그 사진으로. 사진 창이 닫히면 남은 질문이 있는지 다시 본다
-        if (result) openModal(`${fish.name}의 선택`, buildPhotoCard(result, fish, pinButton(this.session, result)));
+        if (result) openModal(t(`${fish.name}의 선택`, `${fish.name}'s choice`), buildPhotoCard(result, fish, pinButton(this.session, result)));
       });
       actions.append(b);
     });
     return [
       el('h2', 'prompt-title', pendingPrompt(this.session.state, fish)),
-      el('p', 'prompt-text', `${josa(fish.name, '은', '는')} 어떻게 할까요?`),
+      el('p', 'prompt-text', t(`${josa(fish.name, '은', '는')} 어떻게 할까요?`, `What should ${fish.name} do?`)),
       actions,
     ];
   }

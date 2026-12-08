@@ -1,5 +1,6 @@
 // 시작점: 게임 진행(GameSession)을 불러오고 화면 조각들을 연결한다.
 import './style.css';
+import { lang, t } from './i18n';
 import { GameSession } from './game/session';
 import { tagColor } from './game/shop';
 import { buildAlbumContent } from './ui/albumView';
@@ -32,10 +33,11 @@ function mustGet(id: string): HTMLElement {
 }
 
 async function main(): Promise<void> {
+  document.documentElement.lang = lang(); // 언어는 i18n.ts가 읽힐 때 정해져 있다
+  document.title = t('FishOnline 프로토타입', 'FishOnline Prototype');
   await loadFishSprites(); // 물고기 그림 파일을 다 불러온 뒤에 어항을 그린다
   const session = GameSession.load();
   const sea = new TankView((fishId) => infoPanel.show(fishId));
-  sea.setClock((tick) => session.msUntilTick(tick)); // 예보 타이머: 바다 시각까지 남은 현실 시간
   const infoPanel = new FishInfoPanel(mustGet('panel'), session, sea); // 다른 유저 물고기를 누르면 내 물고기 창 자리에 그 물고기 정보
   const seaHost = mustGet('sea');
   await sea.init(seaHost);
@@ -50,17 +52,17 @@ async function main(): Promise<void> {
   useAquariumStage(new AquariumStage(seaHost, mustGet('panel'))); // 아쿠아리움은 바다 칸에서 수조로 바뀌어 보인다
 
   const topBar = new TopBar(mustGet('topbar'), session, {
-    openDex: () => openModal('도감', buildDexContent(session.state)),
-    openLifeCards: () => openModal('일생 기록', buildLifeCardList(session)),
-    openAlbum: () => openModal('앨범', buildAlbumContent(session)),
-    openShop: () => openModal('상점', buildShopContent(session)),
+    openDex: () => openModal(t('도감', 'Field Guide'), buildDexContent(session.state)),
+    openLifeCards: () => openModal(t('일생 기록', 'Life Stories'), buildLifeCardList(session)),
+    openAlbum: () => openModal(t('앨범', 'Album'), buildAlbumContent(session)),
+    openShop: () => openModal(t('상점', 'Shop'), buildShopContent(session)),
     openMove: () => {
       const wrap = el('div');
-      const close = openModal('이사', wrap);
+      const close = openModal(t('이사', 'Move'), wrap);
       wrap.append(buildMoveContent(session, close));
     },
     openAquarium: () => openMyAquarium(session),
-    openFriends: () => openModal('친구', buildFriendsContent(session)),
+    openFriends: () => openModal(t('친구', 'Friends'), buildFriendsContent(session)),
     notifyOn: () => notifier.enabled,
     toggleNotify: async () => {
       if (notifier.enabled) {
@@ -68,11 +70,13 @@ async function main(): Promise<void> {
         return false;
       }
       const on = await notifier.turnOn();
-      toast(on ? '알림을 켰어요. 탭을 열어 둔 동안 예보와 부화를 알려 드려요' : '이 브라우저에서 알림이 막혀 있어요');
+      toast(on
+        ? t('알림을 켰어요. 탭을 열어 둔 동안 예보와 부화를 알려 드려요', "Notifications on! While this tab is open, we'll let you know about forecasts and hatching")
+        : t('이 브라우저에서 알림이 막혀 있어요', 'Notifications are blocked in this browser'));
       return on;
     },
     reset: () => {
-      if (!confirm('저장을 지우고 처음부터 시작할까요?')) return;
+      if (!confirm(t('저장을 지우고 처음부터 시작할까요?', 'Delete your save and start over?'))) return;
       session.reset();
       location.reload();
     },
@@ -94,14 +98,14 @@ async function main(): Promise<void> {
   session.onDigest((digest, news) => {
     feed.markSeen();
     renderAll();
-    openModal('자리를 비운 동안', buildDigestContent(session, digest, news)); // 닫히면 promptView가 남은 질문을 띄운다(onModalClose)
+    openModal(t('자리를 비운 동안', 'While you were away'), buildDigestContent(session, digest, news)); // 닫히면 promptView가 남은 질문을 띄운다(onModalClose)
   });
   // 보고 있는 동안 생긴 다른 유저 소식은 알림으로
   session.onNews((news) => news.forEach((line) => toast(line)));
 
   renderAll();
   session.start();
-  if (session.attendanceReward > 0) toast(`출석 보상 +${session.attendanceReward}P`);
+  if (session.attendanceReward > 0) toast(t(`출석 보상 +${session.attendanceReward}P`, `Daily visit bonus +${session.attendanceReward}P`));
 }
 
 void main();

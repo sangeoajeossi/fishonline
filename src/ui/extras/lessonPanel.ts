@@ -2,6 +2,7 @@
 // 어항에선 재주를 배운 물고기(내 것·다른 유저 것)가 가끔 콩콩 뛰거나 빙글 돌거나 거품을 분다.
 import { Graphics } from 'pixi.js';
 import { availableLessons, getLesson, LESSON_GOAL, tricksOf, type TrickId } from '../../sim/lessons';
+import { t } from '../../i18n';
 import { el } from '../overlay';
 import type { ExtrasDeps } from './deps';
 import type { TankView } from '../tankView';
@@ -11,7 +12,7 @@ import type { FloatTexts } from './floatText';
 const TRICK_GAP_MIN = 5;
 const TRICK_GAP_RANGE = 6;
 /** 재주를 할 때 머리 위에 잠깐 뜨는 말(무슨 몸짓인지 알아보게: 없으면 콩콩은 「꼬리에 비빔」, 빙글은 「좌우로 떨림」처럼 보임) */
-const TRICK_WORDS: Record<TrickId, string> = { hop: '콩콩♪', spin: '빙글~', bubble: '뽀글' };
+const TRICK_WORDS: Record<TrickId, string> = { hop: t('콩콩♪', 'Hop♪'), spin: t('빙글~', 'Spin~'), bubble: t('뽀글', 'Blub') };
 
 export function mountLessons(deps: ExtrasDeps): void {
   const { session, panel } = deps;
@@ -21,20 +22,23 @@ export function mountLessons(deps: ExtrasDeps): void {
     const current = care?.lesson ? getLesson(care.lesson) : undefined;
     if (current) {
       const value = Math.round(care?.progress[current.id] ?? 0);
-      const head = el('div', '', `배우는 중: ${current.name} (${current.desc})`);
-      const stop = el('button', 'chip', '쉬기');
+      const head = el('div', '', t(`배우는 중: ${current.name} (${current.desc})`, `Learning: ${current.name} (${current.desc})`));
+      const stop = el('button', 'chip', t('쉬기', 'Rest'));
       stop.addEventListener('click', () => session.setLesson(fish.id, null));
       head.append(' ', stop);
       const track = el('div', 'bar lesson');
       const fill = el('div', 'fill');
       fill.style.width = `${Math.round((value / LESSON_GOAL) * 100)}%`;
       track.append(fill);
-      box.append(head, track, el('div', 'muted small', `${value}/${LESSON_GOAL}. 깨어 있으면 저절로 늘고, 바다 화면에서 톡톡 쓰다듬으면 더 빨리 늘어요`));
+      box.append(head, track, el('div', 'muted small', t(
+        `${value}/${LESSON_GOAL}. 깨어 있으면 저절로 늘고, 바다 화면에서 톡톡 쓰다듬으면 더 빨리 늘어요`,
+        `${value}/${LESSON_GOAL}. Grows on its own while awake, faster if you pet it in the sea view`,
+      )));
     } else {
       const options = availableLessons(fish);
       if (options.length > 0) {
         const row = el('div', 'lesson-row');
-        row.append(el('span', 'muted small', '가르치기'));
+        row.append(el('span', 'muted small', t('가르치기', 'Teach')));
         for (const lesson of options) {
           const b = el('button', 'chip', lesson.name);
           b.title = lesson.desc;
@@ -45,7 +49,7 @@ export function mountLessons(deps: ExtrasDeps): void {
       }
     }
     const taught = (care?.taught ?? []).map((id) => getLesson(id)?.name).filter(Boolean);
-    if (taught.length > 0) box.append(el('div', 'taught-line', `배운 것: ${taught.join(', ')}`));
+    if (taught.length > 0) box.append(el('div', 'taught-line', t(`배운 것: ${taught.join(', ')}`, `Learned: ${taught.join(', ')}`)));
     return box.childElementCount > 0 ? box : null;
   });
   new TrickShow(deps.tank, deps.floats);

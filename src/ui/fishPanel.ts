@@ -7,10 +7,12 @@ import { rivalList } from '../sim/rivals';
 import { getSpecies } from '../sim/species';
 import { getTrait } from '../sim/traits';
 import type { Fish, Goal } from '../sim/types';
-import { getZone } from '../sim/zones';
+import { zoneName } from '../sim/zones';
+import { t } from '../i18n';
 import { el, toast } from './overlay';
 import { infoRow } from './fishInfoPanel';
 import { STAGE_LABEL, displayName, habitRows, josa, parentRows, speciesLabel, rareMark } from './text';
+import { isGuardBuddy } from '../sim/buddies';
 
 /** 덧붙인 기능이 물고기 카드에 끼워 넣을 줄(친밀도·가르치기 등). 없으면 null */
 export type FishCardSection = (fish: Fish) => HTMLElement | null;
@@ -41,8 +43,8 @@ export class FishPanel {
     const alive = mine.filter((f) => f.alive).sort((a, b) => a.id - b.id);
 
     const scroll = this.host.scrollTop;
-    this.host.replaceChildren(el('h3', 'panel-title', `내 물고기 ${alive.length}마리`));
-    if (alive.length === 0) this.host.append(el('p', 'empty', '바다에 내 물고기가 없어요. 위의 「🥚 알 찾기」를 눌러 보세요(무료).'));
+    this.host.replaceChildren(el('h3', 'panel-title', t(`내 물고기 ${alive.length}마리`, `My Fish (${alive.length})`)));
+    if (alive.length === 0) this.host.append(el('p', 'empty', t('바다에 내 물고기가 없어요. 위의 「🥚 알 찾기」를 눌러 보세요(무료).', 'No fish of mine in the sea yet. Tap "Find an Egg" above (free).')));
     // 한 마리뿐이면 접을 이유가 없어 늘 펼친다
     for (const fish of alive) this.host.append(this.card(fish, alive.length <= 1 || this.opened.has(fish.id)));
     this.host.scrollTop = scroll;
@@ -59,13 +61,14 @@ export class FishPanel {
     const mark = stage === 'egg' ? null : rareMark(fish.variant); // 희귀 색이면 종 이름 옆에 ✨(알일 땐 모름)
     if (mark) kind.append(' ', mark);
     // 알이거나 아직 이름을 안 지었으면 이름 대신 「알」·「새로 태어난 물고기」
-    const shownName = stage === 'egg' ? '알' : fish.unnamed ? '새로 태어난 물고기' : fish.name;
+    const shownName = stage === 'egg' ? t('알', 'Egg') : fish.unnamed ? t('새로 태어난 물고기', 'Newborn fish') : fish.name;
     head.append(swatch, el('b', '', shownName), ...(stage === 'egg' ? [] : [kind]), el('span', 'badge', STAGE_LABEL[stage])); // 알이면 「· 알」을 겹쳐 쓰지 않음
     card.append(head);
 
     if (stage === 'egg') {
       // 알일 땐 아무 정보도 주지 않는다(엄마·종은 부화해야 알 수 있음)
-      card.append(el('div', 'muted', `부화까지 ${Math.max(0, fish.hatchAt - this.session.state.tick)}시간 · 무엇이 태어날까요?`));
+      const hoursLeft = Math.max(0, fish.hatchAt - this.session.state.tick);
+      card.append(el('div', 'muted', t(`부화까지 ${hoursLeft}시간 · 무엇이 태어날까요?`, `Hatches in ${hoursLeft}h · What will it be?`)));
       return card;
     }
 
@@ -79,45 +82,58 @@ export class FishPanel {
     const waiting = !!fish.pendingChoice || !!fish.eggPending || !!fish.unnamed;
     if (waiting) card.classList.add('pending');
     if (!open) {
-      const summary = `성장 ${Math.round(fish.growth)} · 배고픔 ${Math.round(fish.hunger)}${waiting ? ' · ❗ 고를 것이 있어요' : ''}`;
+      const summary = t(
+        `성장 ${Math.round(fish.growth)} · 배고픔 ${Math.round(fish.hunger)}${waiting ? ' · ❗ 고를 것이 있어요' : ''}`,
+        `Growth ${Math.round(fish.growth)} · Hunger ${Math.round(fish.hunger)}${waiting ? ' · ❗ Needs a choice' : ''}`,
+      );
       card.append(el('div', `muted small fold-summary${fish.hunger >= 60 ? ' hungry' : ''}`, summary));
       return card;
     }
 
     card.append(
-      bar('성장', fish.growth, 'grow'),
-      bar('배고픔', fish.hunger, 'hunger'),
+      bar(t('성장', 'Growth'), fish.growth, 'grow'),
+      bar(t('배고픔', 'Hunger'), fish.hunger, 'hunger'),
       // 사는 곳과 습성: 정보 창과 같은 「항목: 값」 줄
-      infoRow('지금', getZone(fish.zoneId).name),
+      infoRow(t('지금', 'Now in'), zoneName(fish.zoneId)),
       ...habitRows(fish.speciesId).map(([label, value]) => infoRow(label, value)),
     );
 
     // 성체: 바다에서 그대로 지내며 가끔 알을 낳는다. 원할 때 아쿠아리움으로 보낼 수 있다(되돌릴 수 없어 확인 창)
     if (stage === 'adult' && !fish.eggPending) {
       const row = el('div', 'note');
-      row.append(el('span', '', '다 자란 성체예요. 가끔 알을 낳아요 '));
-      const send = el('button', 'btn small-btn', '아쿠아리움으로 보내기');
+      row.append(el('span', '', t('다 자란 성체예요. 가끔 알을 낳아요 ', 'All grown up! Lays an egg now and then ')));
+      const send = el('button', 'btn small-btn', t('아쿠아리움으로 보내기', 'Send to Aquarium'));
       send.addEventListener('click', () => {
-        if (!window.confirm(`${josa(fish.name, '을', '를')} 아쿠아리움으로 보낼까요?\n보내면 바다에서 빠지고, 알 찾기로 새 물고기를 키워요.`)) return;
+        if (!window.confirm(t(
+          `${josa(fish.name, '을', '를')} 아쿠아리움으로 보낼까요?\n보내면 바다에서 빠지고, 알 찾기로 새 물고기를 키워요.`,
+          `Send "${fish.name}" to the Aquarium?\nIt leaves the sea, and you can raise a new fish with Find an Egg.`,
+        ))) return;
         this.session.sendToAquarium(fish.id);
-        toast(`${josa(fish.name, '이', '가')} 아쿠아리움에 들어왔어요`);
+        toast(t(`${josa(fish.name, '이', '가')} 아쿠아리움에 들어왔어요`, `${fish.name} moved into the Aquarium`));
       });
       row.append(send);
       card.append(row);
     }
     // 이름 짓기·알 선택·갈림길은 바다 화면 위쪽 질문(promptView)이 묻는다. 카드엔 안내 한 줄만
-    if (fish.unnamed || fish.eggPending || fish.pendingChoice) card.append(el('div', 'note waiting-note', '바다 화면 위쪽 질문에 답해 주세요'));
+    if (fish.unnamed || fish.eggPending || fish.pendingChoice) card.append(el('div', 'note waiting-note', t('바다 화면 위쪽 질문에 답해 주세요', 'Please answer the question at the top of the sea view')));
 
     // 대물림: 엄마와 몇 대째인지(남이 남긴 알이면 엄마의 주인·버릇·재주까지)
     // 엄마·버릇·단짝·라이벌도 「항목: 값」 줄로(이모지·가운뎃점으로 잇지 않음)
     if (fish.parent) for (const [label, value] of parentRows(fish.parent, fish.generation)) card.append(infoRow(label, value));
     for (const id of fish.traits) {
       const trait = getTrait(id);
-      if (trait) card.append(infoRow('버릇', `${trait.name} (${trait.desc})`));
+      if (trait) card.append(infoRow(t('버릇', 'Quirk'), `${trait.name} (${trait.desc})`));
     }
-    if (fish.buddy) card.append(infoRow('단짝', `${displayName(fish.buddy.ref)}${fish.buddy.days > 0 ? ` (${fish.buddy.days}일째)` : ''}`));
+    if (fish.buddy) {
+      const days = fish.buddy.days;
+      card.append(infoRow(t('단짝', 'Buddy'), `${displayName(fish.buddy.ref)}${days > 0 ? t(` (${days}일째)`, ` (day ${days})`) : ''}`));
+      // 단짝이 주는 이점: 큰 사냥꾼 단짝은 경호원처럼 훨씬 덜 들키게 해 준다
+      card.append(infoRow(t('단짝 덕분', 'Buddy perk'), isGuardBuddy(fish)
+        ? t('든든한 경호원이라 훨씬 덜 들키고, 먹이를 나눠 더 잘 자라요', 'A sturdy bodyguard: much harder to spot, and sharing food helps it grow')
+        : t('서로 망을 봐서 덜 들키고, 먹이를 나눠 더 잘 자라요', 'They keep watch for each other and share food, so it grows better')));
+    }
     const rivals = rivalList(fish);
-    if (rivals.length > 0) card.append(infoRow('라이벌', rivals.slice(0, 2).map((r) => `${displayName(r.ref)} (${r.count}번)`).join(', ')));
+    if (rivals.length > 0) card.append(infoRow(t('라이벌', 'Rival'), rivals.slice(0, 2).map((r) => `${displayName(r.ref)} ${t(`(${r.count}번)`, `(×${r.count})`)}`).join(', ')));
 
     for (const section of this.sections) {
       const node = section(fish);
@@ -125,7 +141,7 @@ export class FishPanel {
     }
 
     const goals = el('div', 'goal-row');
-    goals.append(el('span', 'muted small', '목표'));
+    goals.append(el('span', 'muted small', t('목표', 'Goal')));
     for (const g of GOAL_ORDER) {
       const b = el('button', `chip${fish.goal === g ? ' on' : ''}`, GOALS[g].label);
       b.addEventListener('click', () => this.session.setGoal(fish.id, g));
@@ -135,10 +151,10 @@ export class FishPanel {
     card.append(goals);
 
     const actions = el('div', 'action-row');
-    const feed = el('button', 'btn', `밥 주기 ${PRICE_FEED}P`);
+    const feed = el('button', 'btn', t(`밥 주기 ${PRICE_FEED}P`, `Feed ${PRICE_FEED}P`));
     feed.disabled = this.session.points < PRICE_FEED;
     feed.addEventListener('click', () => this.session.feed(fish.id));
-    const boost = el('button', 'btn', `성장 촉진 ${PRICE_BOOST}P`);
+    const boost = el('button', 'btn', t(`성장 촉진 ${PRICE_BOOST}P`, `Growth boost ${PRICE_BOOST}P`));
     boost.disabled = this.session.points < PRICE_BOOST || stage === 'adult';
     boost.addEventListener('click', () => this.session.boost(fish.id));
     actions.append(feed, boost);
@@ -154,10 +170,10 @@ export class FishPanel {
 /** 목표 설명: 「자유롭게」와 비교해 먹이 찾기·숨는 정도가 어떻게 다른지(수치는 sim/goals.ts의 GOALS 표에서 읽음) */
 function goalDesc(goal: Goal): string {
   const g = GOALS[goal], base = GOALS.free;
-  if (goal === 'free') return '먹이 찾기도 숨기도 보통이에요';
+  if (goal === 'free') return t('먹이 찾기도 숨기도 보통이에요', 'Average at finding food and hiding');
   const eat = Math.round((g.eat - 1) * 100);
-  const food = eat >= 0 ? `먹이를 ${eat}% 더 잘 찾지만` : `먹이를 ${-eat}% 덜 찾지만`;
-  const hide = g.hide > base.hide ? '깨어 있어도 잘 숨어요' : '깨어 있을 때 더 잘 들켜요';
+  const food = eat >= 0 ? t(`먹이를 ${eat}% 더 잘 찾지만`, `Finds ${eat}% more food but`) : t(`먹이를 ${-eat}% 덜 찾지만`, `Finds ${-eat}% less food but`);
+  const hide = g.hide > base.hide ? t('깨어 있어도 잘 숨어요', 'hides well even when awake') : t('깨어 있을 때 더 잘 들켜요', 'is easier to spot when awake');
   return `${food} ${hide}`;
 }
 

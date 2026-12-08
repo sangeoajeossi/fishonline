@@ -1,6 +1,6 @@
 // 바다와 유저 정보를 브라우저(localStorage)에 저장하고 불러온다.
 import type { LogEvent, VariantId, World } from '../sim/types';
-import { WORLD_VERSION } from '../sim/world';
+import { addMissingSpecies, WORLD_VERSION } from '../sim/world';
 import type { GuestNote } from './guestbook';
 
 const SAVE_KEY = 'fishonline.save.v1';
@@ -67,7 +67,9 @@ export function loadSave(): SaveData | null {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as SaveData;
-    return data.world?.version === WORLD_VERSION ? data : null; // 형식이 바뀐 옛 저장은 버린다
+    if (data.world?.version !== WORLD_VERSION) return null; // 형식이 바뀐 옛 저장은 버린다
+    addMissingSpecies(data.world); // 저장 뒤에 새로 생긴 종이 있으면 도감 칸·바다 물고기를 채운다
+    return data;
   } catch {
     return null;
   }

@@ -2,6 +2,7 @@
 // 사건 종류마다 장면이 달라서 종류별 장면 함수를 표로 고른다.
 import { isPinned } from '../game/album';
 import type { GameSession } from '../game/session';
+import { t } from '../i18n';
 import type { ForecastKindId, LogEvent, LogType, Stage, VariantId } from '../sim/types';
 import { getZone, isNightAt } from '../sim/zones';
 import { el, toast } from './overlay';
@@ -365,12 +366,12 @@ export function buildPhoto(e: LogEvent, subject: PhotoSubject): HTMLCanvasElemen
 
 /** 사진 아래 「앨범에 담기」 버튼. 담으면 "담았어요"로 바뀐다(요약 창·갈림길 선택 사진이 같이 씀) */
 export function pinButton(session: GameSession, e: LogEvent): HTMLElement {
-  const btn = el('button', 'btn small-btn', '📌 앨범에 담기');
-  const markDone = () => { btn.textContent = '✔ 앨범에 담았어요'; btn.disabled = true; };
+  const btn = el('button', 'btn small-btn', t('📌 앨범에 담기', '📌 Save to Album'));
+  const markDone = () => { btn.textContent = t('✔ 앨범에 담았어요', '✔ Saved to Album'); btn.disabled = true; };
   if (isPinned(session.profile, e)) markDone();
   btn.addEventListener('click', () => {
     const result = session.pinPhoto(e);
-    if (result === 'full') toast('앨범이 가득 찼어요. 📷 앨범에서 사진을 빼거나 월 패스로 칸을 늘려요');
+    if (result === 'full') toast(t('앨범이 가득 찼어요. 📷 앨범에서 사진을 빼거나 월 패스로 칸을 늘려요', 'Your Album is full. Remove a photo in 📷 Album, or get more space with the monthly pass'));
     else markDone();
   });
   return btn;

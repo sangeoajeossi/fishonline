@@ -365,6 +365,11 @@ export class GameSession {
     clearSave();
   }
 
+  /** 지금 상태를 바로 저장한다(언어를 바꿔 화면을 새로 띄우기 직전 등) */
+  saveNow(): void {
+    this.commit();
+  }
+
   /** 저장하고 화면에 알린다 */
   private commit(): void {
     window.clearTimeout(this.soonTimer);

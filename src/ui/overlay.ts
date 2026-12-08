@@ -1,4 +1,5 @@
 // 화면 위에 띄우는 창(모달)과 잠깐 떴다 사라지는 알림(토스트).
+import { t } from '../i18n';
 
 /** 작은 DOM 생성 도우미: el('div', 'card', '내용') */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -20,7 +21,7 @@ export function openModal(title: string, content: HTMLElement, onClose?: () => v
   const box = el('div', 'modal');
   const head = el('div', 'modal-head');
   head.append(el('h2', '', title));
-  const closeBtn = el('button', 'btn', '닫기');
+  const closeBtn = el('button', 'btn', t('닫기', 'Close'));
   head.append(closeBtn);
   box.append(head, content);
   backdrop.append(box);

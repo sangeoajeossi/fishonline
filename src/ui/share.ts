@@ -1,7 +1,8 @@
 // 사진과 일생 카드를 그림 파일 한 장으로 만들어 내보낸다: 공유 창을 띄울 수 있는 기기면 공유, 아니면 파일로 저장.
-import { getSpecies } from '../sim/species';
+import { t } from '../i18n';
+import { speciesName } from '../sim/species';
 import type { LifeCard, LogEvent } from '../sim/types';
-import { getZone } from '../sim/zones';
+import { zoneName } from '../sim/zones';
 import { buildPhoto, type PhotoSubject } from './photoView';
 import { fishCanvas } from './pixel/fishArt';
 import { dayLabel, displayName, eventText, fishKind } from './text';
@@ -68,9 +69,9 @@ export function sharePhoto(e: LogEvent, subject: PhotoSubject): Promise<void> {
   ctx.fillText(`${subject.name} ${eventText(e, subject)}`, 12, top + 26, OUT_W - 24);
   ctx.fillStyle = MUTED;
   ctx.font = `13px ${FONT}`;
-  ctx.fillText(`${dayLabel(e.tick)} · ${getZone(e.zoneId ?? 0).name}`, 12, top + 48);
+  ctx.fillText(`${dayLabel(e.tick)} · ${zoneName(e.zoneId ?? 0)}`, 12, top + 48);
   stamp(ctx, canvas.width, canvas.height);
-  return deliver(canvas, `fishonline-${subject.name}-${e.tick}.png`, `${subject.name}의 한 장면`);
+  return deliver(canvas, `fishonline-${subject.name}-${e.tick}.png`, t(`${subject.name}의 한 장면`, `A moment of ${subject.name}`));
 }
 
 /** 일생 카드를 그림 한 장으로 내보낸다: 물고기 그림, 이름·종, 끝맺음, 살아온 기록 */
@@ -86,19 +87,25 @@ export function shareLifeCard(card: LifeCard): Promise<void> {
   ctx.fillText(card.name, x, 48);
   ctx.fillStyle = MUTED;
   ctx.font = `14px ${FONT}`;
-  ctx.fillText(`${fishKind(card.speciesId, card.variant)}${card.generation > 1 ? ` · ${card.generation}대째` : ''}`, x, 72);
+  ctx.fillText(`${fishKind(card.speciesId, card.variant)}${card.generation > 1 ? t(` · ${card.generation}대째`, ` · Gen ${card.generation}`) : ''}`, x, 72);
 
+  const hours = card.endTick - card.bornTick;
   const lines = [
-    card.ending === 'aquarium' ? '성체가 되어 아쿠아리움으로 왔어요' : `${card.eatenBy ? displayName(card.eatenBy) : '누군가'}에게 잡아먹혔어요`,
-    `${getZone(card.birthZone).name}에서 태어나 ${card.endTick - card.bornTick}시간을 살았어요`,
-    `사냥 ${card.stats.hunts}번 · 위기 ${card.stats.escapes}번 넘김${card.stats.eggs > 0 ? ` · 알 ${card.stats.eggs}개` : ''}`,
-    ...card.buddies.slice(0, 1).map((b) => `단짝 ${displayName(b.ref)}와 ${b.days}일`),
+    card.ending === 'aquarium'
+      ? t('성체가 되어 아쿠아리움으로 왔어요', 'Grew into an adult and came to the Aquarium')
+      : t(`${card.eatenBy ? displayName(card.eatenBy) : '누군가'}에게 잡아먹혔어요`, `Was eaten by ${card.eatenBy ? displayName(card.eatenBy) : 'someone'}`),
+    t(`${zoneName(card.birthZone)}에서 태어나 ${hours}시간을 살았어요`, `Born in ${zoneName(card.birthZone)}, lived ${hours} ${hours === 1 ? 'hour' : 'hours'}`),
+    t(
+      `사냥 ${card.stats.hunts}번 · 위기 ${card.stats.escapes}번 넘김${card.stats.eggs > 0 ? ` · 알 ${card.stats.eggs}개` : ''}`,
+      `Hunts ${card.stats.hunts} · Escapes ${card.stats.escapes}${card.stats.eggs > 0 ? ` · Eggs ${card.stats.eggs}` : ''}`,
+    ),
+    ...card.buddies.slice(0, 1).map((b) => t(`단짝 ${displayName(b.ref)}와 ${b.days}일`, `Buddies with ${displayName(b.ref)} for ${b.days} ${b.days === 1 ? 'day' : 'days'}`)),
   ];
   ctx.fillStyle = INK;
   ctx.font = `15px ${FONT}`;
   lines.forEach((line, i) => ctx.fillText(line, x, 108 + i * 26, OUT_W - x - 12));
   ctx.fillStyle = MUTED;
-  ctx.fillText(`${getSpecies(card.speciesId).name}의 일생`, 24, canvas.height - 12);
+  ctx.fillText(t(`${speciesName(card.speciesId)}의 일생`, `${speciesName(card.speciesId)} life story`), 24, canvas.height - 12);
   stamp(ctx, canvas.width, canvas.height);
-  return deliver(canvas, `fishonline-${card.name}-일생.png`, `${card.name}의 일생`);
+  return deliver(canvas, `fishonline-${card.name}-${t('일생', 'life')}.png`, t(`${card.name}의 일생`, `Life of ${card.name}`));
 }
