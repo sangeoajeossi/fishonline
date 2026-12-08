@@ -17,6 +17,8 @@ const SPECTACLE_ANNOUNCE_CHANCE = 0.05;
 const ELSEWHERE_CHANCE = 0.5;
 /** 예보부터 도착까지 최소 시간 */
 const LEAD_MIN = 10;
+/** 화면에 예보를 보여 주기 시작하는 때: 시작 이만큼(시간) 전부터. 이유: 하루 넘게 미리 알려 주면 긴장감이 없고 잊힘(사용자 지적) */
+const NOTICE_HOURS = 6;
 /** 포식자 무리가 머무는 시간 */
 const PACK_DURATION = 6;
 /** 무리로 올 수 있는 큰 포식자 */
@@ -47,6 +49,16 @@ function myFishIn(world: World, zoneId: number): Fish[] {
   return world.fish.filter((x) => x.owner === 'player' && x.alive && !isEgg(x) && x.zoneId === zoneId);
 }
 
+/** 시작 시각에 맞춘 공지 시각: 시작 NOTICE_HOURS시간 전(이미 그보다 늦었으면 지금) */
+function noticeTick(world: World, start: number): number {
+  return Math.max(world.tick, start - NOTICE_HOURS);
+}
+
+/** 화면에 보여 줄 예보: 공지 시각이 지난 것만(시뮬레이션은 공지 전에도 예보대로 일을 벌임) */
+export function noticedForecasts(world: Readonly<World>): Forecast[] {
+  return world.forecasts.filter((f) => f.announceTick <= world.tick);
+}
+
 /** 지금부터 LEAD_MIN시간 뒤, 처음으로 그 시각(시)이 되는 tick */
 function nextStart(world: World, hour: number): number {
   let start = world.tick + LEAD_MIN;
@@ -65,7 +77,7 @@ class PackKind implements ForecastKind {
     if (!speciesId) return;
     const start = nextStart(world, ARRIVE_HOUR[getSpecies(speciesId).active]);
     world.forecasts.push({
-      id: world.nextId++, kind: 'pack', speciesId, zoneId: zone.id, announceTick: world.tick,
+      id: world.nextId++, kind: 'pack', speciesId, zoneId: zone.id, announceTick: noticeTick(world, start),
       startTick: start, endTick: start + PACK_DURATION, packSize: 2 + Math.floor(random(world) * 2), arrived: false,
     });
   }
@@ -113,7 +125,7 @@ class SpectacleKind implements ForecastKind {
     const zone = chance(world, ELSEWHERE_CHANCE) ? pick(world, elsewhere) ?? getZone(world.zoneId) : getZone(world.zoneId);
     const start = nextStart(world, this.arriveHour);
     world.forecasts.push({
-      id: world.nextId++, kind: this.id, speciesId: '', zoneId: zone.id, announceTick: world.tick,
+      id: world.nextId++, kind: this.id, speciesId: '', zoneId: zone.id, announceTick: noticeTick(world, start),
       startTick: start, endTick: start + this.duration, packSize: 0, arrived: false,
     });
   }

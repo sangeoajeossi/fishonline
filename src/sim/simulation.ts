@@ -1,6 +1,6 @@
 // 바다의 한 시간(tick 1)을 계산한다. 나중에 서버 배치가 부를 진입점이 이 stepWorld다.
 import { updateAftermath } from './aftermath';
-import { isEgg } from './body';
+import { isEgg, stageOf } from './body';
 import { updateBuddies } from './buddies';
 import { createContext, isAwake, logEvent, rebuildZoneIndex, type TickContext } from './context';
 import { maybeOfferCrossroad } from './crossroads';
@@ -16,7 +16,7 @@ import { getSpecies } from './species';
 import { updateTraits } from './traits';
 import { maybeFindTreasure } from './treasures';
 import type { Fish, World } from './types';
-import { addChildEgg, hatch } from './world';
+import { hatch } from './world';
 
 /** 깨어 있을 때 / 잘 때 한 시간에 오르는 배고픔 */
 const HUNGER_AWAKE = 7;
@@ -47,18 +47,19 @@ function updateBody(ctx: TickContext, fish: Fish): void {
   applyGrowth(ctx.world, fish, rate * GROWTH_MULT * (1 - fish.hunger / 100) * (awake ? 1 : 0.5));
 }
 
-/** 바다에 남기기로 한 성체가 가끔 알을 낳는다. 엄마를 적은 같은 종 알이 유저에게 생긴다(대물림) */
+/** 바다의 내 성체가 가끔 알을 낳는다. 한 번에 한 마리만 키우므로 알은 바로 생기지 않고, 유저가 「알을 키울지 / 바다에 둘지」 고른다(world.ts의 raiseEgg·leaveEgg). 대답 전엔 더 낳지 않는다 */
 function maybeLayEgg(ctx: TickContext, fish: Fish): void {
-  if (fish.owner !== 'player' || !fish.adultDecided || fish.hunger >= 50) return;
+  if (fish.owner !== 'player' || stageOf(fish) !== 'adult' || fish.eggPending || fish.hunger >= 50) return;
   if (!chance(ctx.world, LAY_EGG_CHANCE)) return;
   fish.stats.eggs++;
+  fish.eggPending = true;
   logEvent(ctx.world, fish, 'laidEgg');
-  addChildEgg(ctx.world, fish);
 }
 
 /** 한 시간 진행: 부화 → 예보 시작·끝 → 먹이(사냥) → 몸 상태 → 버릇 → 만남 기록 → 알 낳기 → 무리 이탈 → 단짝 → 갈림길 → 그 뒤 소식 → 다른 유저 물고기 들고 남 */
 export function stepWorld(world: World): void {
   world.tick++;
+  world.lastHunts = []; // 이번 한 시간의 사냥만 남긴다(바다 화면 연출용)
   for (const fish of world.fish) {
     if (fish.alive && isEgg(fish) && world.tick >= fish.hatchAt) hatch(world, fish);
   }

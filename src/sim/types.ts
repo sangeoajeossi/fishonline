@@ -76,6 +76,19 @@ export interface FishStats {
 export interface ParentInfo {
   id: number;
   name: string;
+  /** 다른 유저가 바다에 남긴 알(알 찾기로 발견)이면 그 주인 이름과 엄마의 종·버릇·배운 재주. 내 물고기가 낳은 알이면 없음 */
+  ownerName?: string;
+  speciesId?: string;
+  traits?: string[];
+  taught?: string[];
+}
+
+/** 내가 바다에 두고 온 알(다른 유저가 알 찾기로 발견할 수 있는 알. 멀티에선 서버로 감) */
+export interface LeftEgg {
+  tick: number;
+  zoneId: number;
+  speciesId: string;
+  parentName: string;
 }
 
 /** 단짝: 다른 종인 다른 유저 물고기와 곁에서 지낸 기록 */
@@ -103,8 +116,6 @@ export interface Fish {
   /** 알이면 부화하는 시각(tick). 알이 아니면 -1 */
   hatchAt: number;
   goal: Goal;
-  /** 성체가 된 뒤 "바다에 남기기"를 골랐는지. 아쿠아리움을 고르면 바다 목록에서 빠지므로 여기 남지 않는다 */
-  adultDecided: boolean;
   /** 살아 본 구역(이사 포함) */
   visited: number[];
   bornTick: number;
@@ -114,6 +125,8 @@ export interface Fish {
   rivals: Record<number, RivalRecord>;
   /** 유저 대답을 기다리는 갈림길 사건 id. 없으면 null */
   pendingChoice: string | null;
+  /** 알을 낳고 「알을 키울지(엄마는 아쿠아리움) / 알은 바다에 두고 엄마를 계속 키울지」 대답을 기다리는 중. 그동안 알을 더 낳지 않음 */
+  eggPending?: boolean;
   /** 이 시각(tick) 전까지 덜 들킨다(가족을 잃은 뒤 알·치어가 숨죽이는 보호 기간) */
   safeUntil: number;
   /** 내 물고기가 갈림길에서 무리에 합류해 있는지(다른 유저 물고기는 쓰지 않음) */
@@ -352,4 +365,15 @@ export interface World {
   followed?: number[];
   /** 보물 서랍: 보물 id → 모은 개수 */
   treasures?: Record<string, number>;
+  /** 내가 바다에 두고 온 알들(최근 것만) */
+  leftEggs?: LeftEgg[];
+  /** 방금 한 시간 동안 일어난 사냥(모든 물고기): 바다 화면이 돌진·잡아먹힘을 보여 주려고 읽는다. 한 시간마다 새로 채움 */
+  lastHunts?: HuntSighting[];
+}
+
+/** 사냥 한 번: 누가 누구를 덮쳤고 잡았는지 */
+export interface HuntSighting {
+  predatorId: number;
+  preyId: number;
+  caught: boolean;
 }

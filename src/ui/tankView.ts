@@ -2,8 +2,8 @@
 // 무리 물고기는 한 덩어리로, 단짝은 곁을 따라 헤엄치게 하고, 거품·빛줄기·해초 흔들림·밤·예보 테두리·구경거리(고래상어·야광·대번식)와,
 // 픽셀과 따로 선명한 글자(이름·이름표·예보 시간)를 그린다.
 import { Application, Container, Graphics, Sprite, Text, TextureSource } from 'pixi.js';
-import { isAdultChoicePending, isEgg, refOf, stageOf } from '../sim/body';
-import { isThreat } from '../sim/forecasts';
+import { isEgg, stageOf } from '../sim/body';
+import { isThreat, noticedForecasts } from '../sim/forecasts';
 import { isRival } from '../sim/rivals';
 import { schoolOf } from '../sim/schools';
 import { getSpecies } from '../sim/species';
@@ -14,7 +14,7 @@ import { eggTexture, fishFrames, swimsLow, type Outline } from './pixel/fishArt'
 import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 import { whaleTexture } from './pixel/whaleArt';
 import { SchoolAnchor } from './schoolAnchor';
-import { DIET_LABEL, SPECTACLE, STAGE_LABEL, displayName, fishKind } from './text';
+import { SPECTACLE } from './text';
 
 /** 머리 위에 띄울 이름과 색 */
 export interface FishLabel {
@@ -29,8 +29,6 @@ interface Tracked {
   label: Text | null;
 }
 
-/** 이름표가 떠 있는 시간(ms) */
-const TOOLTIP_MS = 4000;
 /** 거품·바다눈 수 */
 const PARTICLES = 26;
 /** 어항 가장자리 여백 */
@@ -94,6 +92,8 @@ export class TankView {
   /** 고래상어 구경거리가 진행 중일 때만 보이는 손님 */
   private readonly whale = new Sprite();
   private readonly eggLayer = new Container();
+  /** 바닥의 내 알들과 그 위 이름표(알이 잘 보이게 「🥚 이름」, 살짝 들썩임) */
+  private eggs: { sprite: Sprite; label: Text; baseY: number }[] = [];
   private readonly fishLayer = new Container();
   private readonly particles = new Graphics();
   private readonly night = new Graphics();
@@ -101,10 +101,11 @@ export class TankView {
   /** 픽셀 배율과 따로 그리는 선명한 글자 */
   private readonly overlay = new Container();
   private readonly warningText = new Text({ text: '', style: { fontSize: 14, fill: 0xffffff, fontWeight: 'bold' } });
-  private readonly tooltip = new Container();
-  private readonly tooltipBg = new Graphics();
-  private readonly tooltipText = new Text({ text: '', style: { fontSize: 13, fill: 0xffffff, fontWeight: 'bold' } });
   private readonly tracked = new Map<number, Tracked>();
+  /** 바다에서 빠져 사라지는 중인 물고기 그림(잡아먹힘·떠남). 다 사라지면 지운다 */
+  private leaving: FishSprite[] = [];
+  /** 사냥 연출을 이미 한 바다 시각(클릭으로 다시 그릴 때 같은 사냥을 또 보여 주지 않게) */
+  private huntTick = -1;
   /** 종 id → 그 종 무리의 중심점 */
   private readonly schools = new Map<string, SchoolAnchor>();
   /** 물고기를 눌렀을 때 알릴 곳(정보 줄 띄우기·쓰다듬기 등) */
@@ -118,8 +119,6 @@ export class TankView {
   private zoneId = -1;
   private time = 0;
   private lastWorld: Readonly<World> | null = null;
-  private tooltipFishId = -1;
-  private tooltipUntil = 0;
   /** 지금 이 구역에서 진행 중인 구경거리(없으면 null) */
   private spectacle: ForecastKindId | null = null;
   /** 지금 구역에서 헤엄칠 영역: 어디서나 헤엄치는 종 / 바닥 근처 종(바위벽은 뺌) */
@@ -159,11 +158,11 @@ export class TankView {
   emote(fishId: number, kind: Emote): void { this.tracked.get(fishId)?.sprite.emote(kind); }
   /**
    * 그 물고기가 짧게 돌진한다(행동 연출 기능 11). target이 있으면 그 물고기 쪽으로(away면 그 반대쪽으로),
-   * 없으면 바라보는 쪽 앞으로. 그 물고기가 어항에 없으면 아무것도 안 한다
+   * 없으면 바라보는 쪽 앞으로. 그 물고기가 바다 화면에 없으면 아무것도 안 한다. 닿기까지 걸릴 시간(초)을 돌려준다
    */
-  dash(fishId: number, targetId: number | null, away = false): void {
+  dash(fishId: number, targetId: number | null, away = false): number {
     const me = this.tracked.get(fishId)?.sprite;
-    if (!me) return;
+    if (!me) return 0;
     const other = targetId === null ? undefined : this.tracked.get(targetId)?.sprite;
     let dirX = me.heading as number;
     let dirY = 0;
@@ -175,7 +174,7 @@ export class TankView {
     if (away) { dirX = -dirX; dirY = -dirY; }
     // 상대 쪽으로 갈 땐 상대 몸 바로 앞까지만, 그 밖엔 일정 거리만
     const reach = other && !away ? Math.max(4, Math.hypot(other.x - me.x, other.y - me.y) - other.width / 2) : DASH_REACH;
-    me.dash(me.x + dirX * reach, me.y + dirY * reach);
+    return me.dash(me.x + dirX * reach, me.y + dirY * reach);
   }
   /** 점 좌표 → 화면 좌표 */
   pointOnScreen(x: number, y: number): [number, number] { return this.toScreen(x, y); }
@@ -188,9 +187,7 @@ export class TankView {
     this.whale.anchor.set(0.5);
     this.whale.visible = false;
     this.tank.addChild(this.background, this.rays, this.sway, this.whale, this.eggLayer, this.fishLayer, this.particles, this.night, this.border);
-    this.tooltip.addChild(this.tooltipBg, this.tooltipText);
-    this.tooltip.visible = false;
-    this.overlay.addChild(this.warningText, this.tooltip);
+    this.overlay.addChild(this.warningText);
     this.app.stage.addChild(this.tank, this.overlay);
     for (let i = 0; i < PARTICLES; i++) this.drops.push({ x: Math.random() * TANK_W, y: Math.random() * TANK_H, v: 4 + Math.random() * 8 });
 
@@ -219,13 +216,14 @@ export class TankView {
       if (!fish.alive || isEgg(fish)) continue;
       present.add(fish.id);
       const stage = stageOf(fish) as Exclude<ReturnType<typeof stageOf>, 'egg'>;
-      const outline: Outline = fish.owner === 'player' ? 'mine' : mine.some((m) => isRival(m, fish.id)) ? 'rival' : 'none';
+      // 테두리: 내 물고기 흰색, 라이벌 빨강, 단짝 분홍
+      const outline: Outline = fish.owner === 'player' ? 'mine' : mine.some((m) => isRival(m, fish.id)) ? 'rival' : mine.some((m) => m.buddy?.ref.id === fish.id) ? 'buddy' : 'none';
       const look = `${stage}|${outline}`;
       const frames = fishFrames(fish.speciesId, stage, outline, fish.variant);
       const tr = this.tracked.get(fish.id);
       if (!tr) {
         const id = fish.id;
-        const sprite = new FishSprite(frames, swimsLow(fish.speciesId) ? this.lowArea : this.openArea, () => this.showTooltip(id));
+        const sprite = new FishSprite(frames, swimsLow(fish.speciesId) ? this.lowArea : this.openArea, () => this.tapFish(id));
         this.fishLayer.addChild(sprite.view);
         this.tracked.set(fish.id, { sprite, look, label: null });
       } else if (tr.look !== look) {
@@ -240,13 +238,15 @@ export class TankView {
     for (const speciesId of this.schools.keys()) {
       if (!world.fish.some((f) => f.alive && f.speciesId === speciesId && schoolOf(world, f).length > 0)) this.schools.delete(speciesId);
     }
-    for (const [id, tr] of this.tracked) {
-      if (present.has(id)) continue;
-      tr.sprite.destroy();
-      tr.label?.destroy();
-      this.tracked.delete(id);
+    if (world.tick !== this.huntTick) {
+      this.huntTick = world.tick;
+      this.playHunts(world);
     }
-    this.drawEggs(world);
+    // 바다에서 빠진 물고기는 바로 지우지 않고 흐려지며 사라지게(잡아먹힌 건 playHunts가 이미 번쩍이며 사라지게 함)
+    for (const id of [...this.tracked.keys()]) {
+      if (!present.has(id)) this.letGo(id, 0, false);
+    }
+    this.drawEggs(world, tagColor);
     this.drawStatic(world);
   }
 
@@ -254,7 +254,7 @@ export class TankView {
   private labelOf(fish: Fish, tagColor: number): FishLabel | null {
     if (fish.owner === 'player') {
       // 선택지가 떴다는 걸 어항에서 바로 알게 머리 위에 ❓
-      const waiting = isAdultChoicePending(fish) || !!fish.pendingChoice;
+      const waiting = !!fish.pendingChoice || !!fish.eggPending;
       return waiting ? { text: `❓ ${fish.name}`, color: CHOICE_TAG_COLOR } : { text: fish.name, color: tagColor };
     }
     for (const provider of this.labelProviders) {
@@ -312,6 +312,29 @@ export class TankView {
     }
   }
 
+  /**
+   * 방금 한 시간의 사냥을 보여 준다: 포식자가 덮치고, 잡혔으면 먹잇감이 번쩍이며 작아져 사라지고, 놓쳤으면 먹잇감이 달아난다.
+   * 다른 유저 물고기끼리의 사냥도 똑같이 보인다
+   */
+  private playHunts(world: Readonly<World>): void {
+    for (const hunt of world.lastHunts ?? []) {
+      if (!this.tracked.has(hunt.predatorId) || !this.tracked.has(hunt.preyId)) continue;
+      const arrive = this.dash(hunt.predatorId, hunt.preyId);
+      if (hunt.caught) this.letGo(hunt.preyId, arrive, true); // 포식자가 닿는 순간 번쩍이며 사라진다
+      else this.dash(hunt.preyId, hunt.predatorId, true);
+    }
+  }
+
+  /** 그 물고기를 목록에서 빼서 사라지게 한다(이름표는 바로 지움). caught면 delay 뒤 번쩍이며 작아진다 */
+  private letGo(fishId: number, delaySec: number, caught: boolean): void {
+    const tr = this.tracked.get(fishId);
+    if (!tr) return;
+    tr.label?.destroy();
+    tr.sprite.vanish(delaySec, caught);
+    this.leaving.push(tr.sprite);
+    this.tracked.delete(fishId);
+  }
+
   /** 구역이 바뀌면 배경·흔들리는 장식을 갈고 물고기 그림을 모두 지운다(새 구역 물고기로 다시 만듦) */
   private changeZone(zoneId: number): void {
     this.zoneId = zoneId;
@@ -328,19 +351,37 @@ export class TankView {
       tr.label?.destroy();
     }
     this.tracked.clear();
+    for (const sprite of this.leaving) sprite.destroy();
+    this.leaving = [];
     this.schools.clear();
   }
 
   /** 내 알을 바닥에 놓는다 */
-  private drawEggs(world: Readonly<World>): void {
+  /** 내 알을 모래 바닥 위에 놓고, 머리 위에 「🥚 이름」(내 물고기 이름표 색)을 단다 */
+  private drawEggs(world: Readonly<World>, tagColor: number): void {
     this.eggLayer.removeChildren().forEach((c) => c.destroy());
+    for (const egg of this.eggs) egg.label.destroy();
+    this.eggs = [];
     for (const fish of world.fish) {
       if (!fish.alive || !isEgg(fish) || fish.owner !== 'player') continue;
-      const egg = new Sprite(eggTexture());
-      egg.anchor.set(0.5, 1);
-      egg.position.set(30 + ((fish.id * 53) % (TANK_W - 60)), FLOOR_Y + 3);
-      this.eggLayer.addChild(egg);
+      const sprite = new Sprite(eggTexture());
+      sprite.anchor.set(0.5, 1);
+      const baseY = FLOOR_Y + 1; // 모래에 묻히지 않고 바닥 위에 얹히게
+      sprite.position.set(30 + ((fish.id * 53) % (TANK_W - 60)), baseY);
+      this.eggLayer.addChild(sprite);
+      const label = new Text({ text: `🥚 ${fish.name}`, style: { fontSize: 11, fill: tagColor, fontWeight: 'bold' } });
+      label.anchor.set(0.5, 1);
+      this.overlay.addChildAt(label, 0);
+      this.eggs.push({ sprite, label, baseY });
     }
+  }
+
+  /** 알이 살짝 들썩이고(눈에 띄게), 이름표가 알을 따라간다 */
+  private updateEggs(): void {
+    this.eggs.forEach((egg, i) => {
+      egg.sprite.y = egg.baseY - Math.round((Math.sin(this.time * 2 + i * 1.7) + 1) / 2);
+      egg.label.position.set(...this.toScreen(egg.sprite.x, egg.sprite.y - egg.sprite.height - 1));
+    });
   }
 
   /** 밤 어둡기와 예보 테두리·문구, 진행 중인 구경거리. 시간이 넘어갈 때만 다시 그린다 */
@@ -359,7 +400,8 @@ export class TankView {
     this.border.clear();
     this.warningText.text = '';
     // 포식자 예보가 있으면 그걸 먼저(위험이 더 급함), 없으면 구경거리 예보를 알린다
-    const threat = world.forecasts.find(isThreat);
+    const notices = noticedForecasts(world); // 시작 6시간 전부터만 테두리·문구로 알린다
+    const threat = notices.find(isThreat);
     if (threat) {
       const active = world.tick >= threat.startTick;
       const color = active ? 0xff4a3d : 0xf2a33a;
@@ -369,7 +411,7 @@ export class TankView {
       this.warningText.style.fill = color;
       return;
     }
-    const good = world.forecasts[0];
+    const good = notices[0];
     if (!good) return;
     const where = good.zoneId === world.zoneId ? '' : `${getZone(good.zoneId).name}에 `;
     const name = SPECTACLE[good.kind].name;
@@ -385,6 +427,13 @@ export class TankView {
       tr.sprite.update(dt);
       if (tr.label) tr.label.position.set(...this.toScreen(tr.sprite.x, tr.sprite.y - tr.sprite.height / 2 - 1));
     }
+    // 사라지는 중인 물고기: 다 사라지면 지운다
+    for (const sprite of this.leaving) sprite.update(dt);
+    this.leaving = this.leaving.filter((sprite) => {
+      if (sprite.gone) sprite.destroy();
+      return !sprite.gone;
+    });
+    this.updateEggs();
     if (this.whale.visible) this.moveWhale();
     const [wx, wy] = this.toScreen(TANK_W - 4, 4);
     this.warningText.anchor.set(1, 0);
@@ -394,7 +443,6 @@ export class TankView {
     if (art?.sway) this.sway.texture = art.sway[Math.floor(this.time * 1.5) % 2];
     this.drawParticles(dt, art?.particles ?? 'bubbles');
     this.drawRays(art?.lightRays ?? false);
-    this.updateTooltip();
     for (const l of this.frameListeners) l(dt);
   }
 
@@ -438,42 +486,8 @@ export class TankView {
     return [this.tank.x + x * this.scale, this.tank.y + y * this.scale];
   }
 
-  /** 누른 물고기 위에 이름표를 띄운다. 다른 유저 물고기는 "주인의 별명종" */
-  private showTooltip(fishId: number): void {
-    const fish = this.lastWorld?.fish.find((f) => f.id === fishId);
-    if (!fish) return;
-    this.tooltipText.text = this.describe(fish);
-    const w = this.tooltipText.width + 16;
-    const h = this.tooltipText.height + 10;
-    this.tooltipBg.clear().roundRect(0, 0, w, h, 6).fill({ color: 0x081a2c, alpha: 0.92 }).stroke({ width: 1, color: 0x6fd3ff });
-    this.tooltipText.position.set(8, 5);
-    this.tooltipFishId = fishId;
-    this.tooltipUntil = performance.now() + TOOLTIP_MS;
-    this.tooltip.visible = true;
+  /** 물고기를 누르면 알린다(다른 유저 물고기는 정보 창, 내 물고기는 쓰다듬기 — 화면 위 말풍선은 정보 창으로 옮김) */
+  private tapFish(fishId: number): void {
     for (const l of this.tapListeners) l(fishId);
-  }
-
-  private describe(fish: Fish): string {
-    const rival = this.lastWorld?.fish.some((m) => m.owner === 'player' && m.alive && isRival(m, fish.id)) ?? false;
-    const sp = getSpecies(fish.speciesId);
-    const parts = [displayName(refOf(fish)), STAGE_LABEL[stageOf(fish)], DIET_LABEL[sp.diet]];
-    if (fish.owner === 'player') parts.splice(1, 0, fishKind(fish.speciesId, fish.variant));
-    return `${rival ? '⚔ 라이벌 · ' : ''}${parts.join(' · ')}`;
-  }
-
-  /** 이름표가 물고기를 따라다니다 시간이 지나면 사라진다 */
-  private updateTooltip(): void {
-    if (!this.tooltip.visible) return;
-    const tr = this.tracked.get(this.tooltipFishId);
-    if (!tr || performance.now() > this.tooltipUntil) {
-      this.tooltip.visible = false;
-      return;
-    }
-    const [sx, sy] = this.toScreen(tr.sprite.x, tr.sprite.y - tr.sprite.height / 2);
-    const { width } = this.app.screen;
-    this.tooltip.position.set(
-      Math.min(Math.max(4, sx - this.tooltip.width / 2), width - this.tooltip.width - 4),
-      Math.max(4, sy - this.tooltip.height - 18),
-    );
   }
 }

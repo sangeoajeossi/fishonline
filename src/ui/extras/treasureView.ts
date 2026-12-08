@@ -18,7 +18,7 @@ function buildTreasureContent(session: GameSession): HTMLElement {
   const root = el('div', 'treasure-box');
   const kinds = TREASURES.filter((t) => (box[t.id] ?? 0) > 0).length;
   const total = Object.values(box).reduce((s, n) => s + n, 0);
-  root.append(el('p', 'muted', `모은 보물 ${kinds}/${TREASURES.length}종 · 모두 ${total}개 — 물고기가 깨어 돌아다니다 주워 오거나, 어항의 반짝이를 눌러 모아요`));
+  root.append(el('p', 'muted', `모은 보물 ${kinds}/${TREASURES.length}종 · 모두 ${total}개 — 물고기가 깨어 돌아다니다 주워 오거나, 바다 화면의 반짝이를 눌러 모아요`));
 
   // 어디서나 나오는 것 → 구역 순서로 묶는다
   const groups = new Map<string, typeof TREASURES[number][]>();

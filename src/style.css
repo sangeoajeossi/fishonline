@@ -144,11 +144,17 @@ body {
 
 /* 사진·앨범·무리·구경·상점 */
 #sea { position: relative; }
+/* 물고기 정보 창: PC는 오른쪽에서 밀려 나온다(폰은 맨 아래 @media에서 아래에서 올라오게) */
 #fishinfo {
-  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2;
-  display: flex; align-items: center; gap: 10px; white-space: nowrap;
+  position: fixed; top: 64px; right: 0; z-index: 12; width: 300px; max-height: calc(100vh - 80px); overflow-y: auto;
+  background: #0b2238f2; border: 1px solid #2d5b84; border-right: none; border-radius: 10px 0 0 10px; padding: 10px 12px;
+  transform: translateX(105%); transition: transform 0.2s ease-out; visibility: hidden;
 }
-#fishinfo:not(:empty) { background: #081a2ce6; border: 1px solid #2d5b84; border-radius: 8px; padding: 6px 10px; }
+#fishinfo.open { transform: translateX(0); visibility: visible; }
+#fishinfo .info-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+#fishinfo .info-head .btn { margin-left: 4px; padding: 0 8px; }
+#fishinfo .info-body { display: flex; flex-direction: column; gap: 5px; }
+#fishinfo .info-body > .btn { align-self: flex-start; margin-top: 4px; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 10px; margin: 6px 0; }
 .photo-card { background: #081a2c; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .photo-card.eaten { outline: 1px solid #ff7a6b88; }
@@ -197,8 +203,6 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 /* 덧붙인 기능(src/features.ts) */
 .feed-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
 .info-traits { font-size: 12px; color: #ffe27a; }
-/* 버릇·지켜보기가 붙어 줄이 길어지면 어항 밖으로 잘리지 않게 두 줄로 */
-#fishinfo { flex-wrap: wrap; justify-content: center; white-space: normal; width: max-content; max-width: 94%; row-gap: 4px; }
 #fishinfo .btn.on { background: #1f5a7a; border-color: #9fe7ff; color: #e6f8ff; }
 .affection-line { margin-top: 5px; font-size: 12px; color: #ff9ab0; }
 .lesson-box { margin-top: 6px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
@@ -251,6 +255,13 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
   #feed { max-height: 220px; }
   .move-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .modal { width: 96vw; padding: 12px 14px; }
+  /* 정보 창: 폰에선 아래에서 올라온다(오른쪽에서 나오면 세로로 쌓인 바다 화면을 다 가림) */
+  /* 페이지가 옆으로 넘치면 bottom:0은 화면 밖이 되므로, 보이는 화면 높이(dvh)의 아래 끝에 붙여 위로 밀어 올린다 */
+  #fishinfo {
+    top: 100vh; top: 100dvh; bottom: auto; left: 0; right: auto; width: 100vw; max-height: 60dvh; border-right: 1px solid #2d5b84;
+    border-radius: 12px 12px 0 0; transform: translateY(0);
+  }
+  #fishinfo.open { transform: translateY(-100%); }
   /* 전체화면 어항은 보이는 화면 크기에 맞춘다. 페이지가 옆으로 넘치면 inset:0만으론 화면 밖까지 덮어 ⛶가 안 보인다. dvh = 주소줄을 뺀 높이 */
   #sea.fullscreen, .aquarium-host.fullscreen { right: auto; bottom: auto; width: 100vw; height: 100vh; height: 100dvh; }
 }

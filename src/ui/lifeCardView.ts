@@ -7,7 +7,7 @@ import type { FishRefData, LifeCard } from '../sim/types';
 import { getZone } from '../sim/zones';
 import { el, toast } from './overlay';
 import { shareLifeCard } from './share';
-import { dayLabel, displayName, fishKind } from './text';
+import { dayLabel, displayName, fishKind, parentName } from './text';
 
 /** 일생에 등장한 상대 한 줄: 이름 + (다른 유저의 물고기면) 조개 보내기 버튼 */
 function relationRow(session: GameSession, card: LifeCard, label: string, ref: FishRefData, note: string): HTMLElement {
@@ -50,7 +50,7 @@ export function buildLifeCard(card: LifeCard, session: GameSession): HTMLElement
   const add = (text: string) => facts.append(el('li', '', text));
   add(`${dayLabel(card.bornTick)} ${getZone(card.birthZone).name}에서 태어나 ${hours}시간을 살았어요`);
   add(`살아 본 구역 ${card.zonesVisited}곳 · 사냥 ${card.stats.hunts}번 · 위기 ${card.stats.escapes}번 넘김${card.stats.eggs > 0 ? ` · 알 ${card.stats.eggs}개` : ''}`);
-  if (card.parent) add(`${card.parent.name}의 자식 · ${card.generation}대째`);
+  if (card.parent) add(`${parentName(card.parent)}의 자식 · ${card.generation}대째`); // 남이 남긴 알이면 주인 이름까지
   const traitNames = card.traits.map((id) => getTrait(id)?.name).filter((n) => n !== undefined);
   if (traitNames.length > 0) add(`버릇: ${traitNames.join(', ')}`);
   root.append(facts);

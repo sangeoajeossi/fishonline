@@ -4,13 +4,31 @@ import { getSpecies } from '../sim/species';
 import { getCrossroad } from '../sim/crossroads';
 import { getLesson } from '../sim/lessons';
 import { getTreasure } from '../sim/treasures';
-import type { ActiveTime, DepthHabit, Diet, Fish, FishRefData, Forecast, ForecastKindId, LogEvent, LogType, RangeHabit, Stage, VariantId, World } from '../sim/types';
+import { getTrait } from '../sim/traits';
+import type { ActiveTime, DepthHabit, Diet, Fish, FishRefData, Forecast, ForecastKindId, LogEvent, LogType, ParentInfo, RangeHabit, Stage, VariantId, World } from '../sim/types';
 import { VARIANT_NAME } from '../sim/variants';
 import { getZone, hourOfDay, isNightAt } from '../sim/zones';
 
 /** 「」로 감싼 이름 + 받침에 맞는 조사. quoted('숨바꼭질', '을', '를') → '「숨바꼭질」을' */
 export function quoted(word: string, withFinal: string, withoutFinal: string): string {
   return `「${word}」${josa(word, withFinal, withoutFinal).slice(word.length)}`;
+}
+
+/** 엄마 이름. 다른 유저가 남긴 알이면 「바다사랑의 나리」 */
+export function parentName(parent: ParentInfo): string {
+  return parent.ownerName ? `${parent.ownerName}의 ${parent.name}` : parent.name;
+}
+
+/** 엄마 정보 한 줄: 「👪 엄마 바다사랑의 나리(정어리) · 3대째 · 🏷 겁쟁이 · 🎓 빙글 돌기」. 남이 남긴 알이면 엄마의 버릇·배운 재주까지 */
+export function parentLine(parent: ParentInfo, generation: number): string {
+  const kind = parent.speciesId ? `(${getSpecies(parent.speciesId).name})` : '';
+  const traits = (parent.traits ?? []).map((id) => getTrait(id)?.name).filter(Boolean);
+  const taught = (parent.taught ?? []).map((id) => getLesson(id)?.name).filter(Boolean);
+  return [
+    `👪 엄마 ${parentName(parent)}${kind} · ${generation}대째`,
+    ...(traits.length > 0 ? [`🏷 ${traits.join('·')}`] : []),
+    ...(taught.length > 0 ? [`🎓 ${taught.join('·')}`] : []),
+  ].join(' · ');
 }
 
 /** 받침 유무로 조사를 고른다. josa('상어', '이', '가') → '상어가' */
@@ -30,9 +48,24 @@ export function dayNightIcon(tick: number): string {
 
 export const STAGE_LABEL: Record<Stage, string> = { egg: '알', fry: '치어', infant: '유아기', juvenile: '성장기', adult: '성체' };
 export const DEPTH_LABEL: Record<DepthHabit, string> = { shallow: '얕은 바다', deep: '깊은 바다', both: '얕은·깊은 바다', diel: '낮엔 깊이, 밤엔 얕게' };
-export const RANGE_LABEL: Record<RangeHabit, string> = { resident: '한곳에 머묾', roamer: '여기저기 다님' };
-export const DIET_LABEL: Record<Diet, string> = { plankton: '플랑크톤', omnivore: '잡식', predator: '포식자' };
-export const ACTIVE_LABEL: Record<ActiveTime, string> = { day: '낮에 활동', night: '밤에 활동' };
+
+// 종의 습성을 한 단어가 아니라 문장으로(한 단어만 있으면 「포식자」「플랑크톤」이 무슨 뜻인지 헷갈림 — 사용자 지적)
+const DIET_TEXT: Record<Diet, string> = {
+  predator: '🍽 다른 물고기를 사냥해 먹어요',
+  plankton: '🍽 작은 먹이(플랑크톤)를 걸러 먹어요 · 사냥은 안 해요',
+  omnivore: '🍽 이것저것 가리지 않고 먹어요',
+};
+const ACTIVE_TEXT: Record<ActiveTime, string> = { day: '☀️ 낮에 돌아다니고 밤엔 쉬어요', night: '🌙 밤에 돌아다니고 낮엔 쉬어요' };
+const DEPTH_TEXT: Record<DepthHabit, string> = {
+  shallow: '🌊 얕은 바다에 살아요', deep: '🌊 깊은 바다에 살아요', both: '🌊 얕은 바다와 깊은 바다를 오가요', diel: '🌊 낮엔 깊이 있다가 밤엔 얕게 올라와요',
+};
+const RANGE_TEXT: Record<RangeHabit, string> = { resident: '🧭 한곳에 머물러 지내요', roamer: '🧭 여기저기 돌아다녀요' };
+
+/** 그 종의 습성 문장들: 먹이·활동 시간·사는 깊이·다니는 범위(+무리) */
+export function habitLines(speciesId: string): string[] {
+  const sp = getSpecies(speciesId);
+  return [DIET_TEXT[sp.diet], ACTIVE_TEXT[sp.active], DEPTH_TEXT[sp.depth], `${RANGE_TEXT[sp.range]}${sp.schooling ? ' · 무리를 지어 다녀요' : ''}`];
+}
 
 /** 색 변이를 앞에 붙인 종 이름. "금빛 정어리" */
 export function fishKind(speciesId: string, variant: VariantId): string {
@@ -102,7 +135,7 @@ const EVENT_TEXT: Record<LogType, (e: LogEvent, fish: FishRef | undefined) => st
   rival: (e) => `${josa(e.other ? displayName(e.other) : '누군가', '이', '가')} 라이벌이 됐어요!`,
   firstMeet: (e) => `처음 보는 ${josa(otherSpecies(e), '을', '를')} 만났어요`,
   dangerNear: (e) => `근처에 ${josa(other(e), '이', '가')} 어슬렁거렸어요`,
-  laidEgg: () => '알을 낳았어요! (새 알 획득)',
+  laidEgg: () => '알을 낳았어요! 알을 키울지 바다에 둘지 골라 주세요',
   moved: (e) => `${josa(e.zoneId !== undefined ? getZone(e.zoneId).name : '새 구역', '으로', '로')} 이사했어요`,
   crossroad: (e) => `${crossroadPrompt(e.choiceId, e.zoneId)} — 선택을 기다려요`,
   choice: (e) => e.outcome ?? '',

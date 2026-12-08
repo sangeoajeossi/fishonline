@@ -3,7 +3,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { affectionOf } from '../../game/care';
 import { isFollowed } from '../../game/follow';
-import { isThreat } from '../../sim/forecasts';
+import { isThreat, noticedForecasts } from '../../sim/forecasts';
 import { getLesson } from '../../sim/lessons';
 import { getSpecies } from '../../sim/species';
 import type { Fish, World } from '../../sim/types';
@@ -41,7 +41,7 @@ const RULES: readonly ChatRule[] = [
   { when: (f) => (f.care?.taught.length ?? 0) > 0 && f.owner === 'other', lines: (f) => [`(주인한테 「${getLesson(f.care?.taught[0] ?? '')?.name ?? ''}」 배웠지롱)`] },
   { when: (f) => !!f.buddy, lines: (f) => [`(${f.buddy?.ref.name ?? ''} 옆이 좋아)`, '(같이 있으니 든든해)'] },
   { when: (f) => f.traits.some((id) => TRAIT_LINES[id]), lines: (f) => f.traits.flatMap((id) => TRAIT_LINES[id] ?? []) },
-  { when: (_f, w) => w.forecasts.some(isThreat), lines: () => ['(왠지 불안해…)', '(물살이 이상해)'] },
+  { when: (_f, w) => noticedForecasts(w).some(isThreat), lines: () => ['(왠지 불안해…)', '(물살이 이상해)'] },
   { when: (f) => f.owner === 'other', lines: () => ['(여기 물 좋다~)', '(오늘은 어디 가 볼까)', '(처음 보는 애가 있네?)'] },
   { when: () => true, lines: () => ['(뽀글뽀글)', '(물살이 기분 좋아)', '(모래가 반짝였어)', '(휴~)'] },
 ];

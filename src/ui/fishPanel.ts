@@ -1,7 +1,7 @@
 // 오른쪽 "내 물고기" 목록: 물고기마다 상태·엄마와 대·버릇·단짝·라이벌을 보여 주고 밥·성장 촉진·목표·성체 선택·갈림길 버튼을 단다.
 import { PRICE_BOOST, PRICE_FEED } from '../game/config';
 import type { GameSession } from '../game/session';
-import { isAdultChoicePending, stageOf } from '../sim/body';
+import { stageOf } from '../sim/body';
 import { GOALS, GOAL_ORDER } from '../sim/goals';
 import { getCrossroad } from '../sim/crossroads';
 import { rivalList } from '../sim/rivals';
@@ -11,7 +11,7 @@ import type { Fish } from '../sim/types';
 import { getZone } from '../sim/zones';
 import { el, openModal, toast } from './overlay';
 import { buildPhotoCard, pinButton } from './photoView';
-import { ACTIVE_LABEL, DEPTH_LABEL, DIET_LABEL, RANGE_LABEL, STAGE_LABEL, displayName, josa, pendingPrompt, speciesLabel } from './text';
+import { STAGE_LABEL, displayName, habitLines, josa, parentLine, pendingPrompt, speciesLabel } from './text';
 
 /** 덧붙인 기능이 물고기 카드에 끼워 넣을 줄(친밀도·가르치기 등). 없으면 null */
 export type FishCardSection = (fish: Fish) => HTMLElement | null;
@@ -40,13 +40,12 @@ export class FishPanel {
   render(): void {
     const world = this.session.state;
     const mine = world.fish.filter((f) => f.owner === 'player');
-    const alive = mine.filter((f) => f.alive)
-      .sort((a, b) => Number(isAdultChoicePending(b)) - Number(isAdultChoicePending(a)) || a.id - b.id);
+    const alive = mine.filter((f) => f.alive).sort((a, b) => a.id - b.id);
     const dead = mine.filter((f) => !f.alive);
 
     const scroll = this.host.scrollTop;
     this.host.replaceChildren(el('h3', 'panel-title', `내 물고기 ${alive.length}마리`));
-    if (alive.length === 0) this.host.append(el('p', 'empty', '바다에 내 물고기가 없어요. 위에서 알을 사 보세요.'));
+    if (alive.length === 0) this.host.append(el('p', 'empty', '바다에 내 물고기가 없어요. 위의 「🥚 알 찾기」를 눌러 보세요(무료).'));
     // 한 마리뿐이면 접을 이유가 없어 늘 펼친다
     for (const fish of alive) this.host.append(this.card(fish, alive.length <= 1 || this.opened.has(fish.id)));
     if (dead.length > 0) this.host.append(this.deadList(dead));
@@ -64,8 +63,8 @@ export class FishPanel {
     card.append(head);
 
     if (stage === 'egg') {
-      const from = fish.parent ? `${fish.parent.name}의 알 · ` : '';
-      card.append(el('div', 'muted', `${from}부화까지 ${Math.max(0, fish.hatchAt - this.session.state.tick)}시간 · 무엇이 태어날까요?`));
+      // 알일 땐 아무 정보도 주지 않는다(엄마·종은 부화해야 알 수 있음)
+      card.append(el('div', 'muted', `부화까지 ${Math.max(0, fish.hatchAt - this.session.state.tick)}시간 · 무엇이 태어날까요?`));
       return card;
     }
 
@@ -76,7 +75,7 @@ export class FishPanel {
       if (!this.opened.delete(fish.id)) this.opened.add(fish.id);
       this.render();
     });
-    const waiting = isAdultChoicePending(fish) || !!fish.pendingChoice;
+    const waiting = !!fish.pendingChoice || !!fish.eggPending;
     if (waiting) card.classList.add('pending');
     if (!open) {
       const summary = `성장 ${Math.round(fish.growth)} · 배고픔 ${Math.round(fish.hunger)}${waiting ? ' · ❗ 고를 것이 있어요' : ''}`;
@@ -84,32 +83,31 @@ export class FishPanel {
       return card;
     }
 
-    const sp = getSpecies(fish.speciesId);
     card.append(
       bar('성장', fish.growth, 'grow'),
       bar('배고픔', fish.hunger, 'hunger'),
-      el('div', 'muted small', `📍 ${getZone(fish.zoneId).name} · ${DEPTH_LABEL[sp.depth]} · ${RANGE_LABEL[sp.range]} · ${DIET_LABEL[sp.diet]} · ${ACTIVE_LABEL[sp.active]}${sp.schooling ? ' · 무리 지음' : ''}`),
+      el('div', 'muted small', `📍 지금 ${getZone(fish.zoneId).name}에 있어요`),
+      ...habitLines(fish.speciesId).map((line) => el('div', 'muted small', line)), // 습성은 한 단어가 아니라 문장으로
     );
 
-    if (isAdultChoicePending(fish)) {
-      const box = el('div', 'adult-choice');
-      box.append(el('div', '', '🎉 성체가 됐어요! 어떻게 할까요?'));
-      const toAq = el('button', 'btn primary', '아쿠아리움으로 데려오기');
-      toAq.addEventListener('click', () => {
-        this.session.decideAdult(fish.id, true);
+    // 성체: 바다에서 그대로 지내며 가끔 알을 낳는다. 원할 때 아쿠아리움으로 보낼 수 있다(되돌릴 수 없어 확인 창)
+    if (stage === 'adult' && !fish.eggPending) {
+      const row = el('div', 'note');
+      row.append(el('span', '', '🌊 다 자란 성체 · 가끔 알을 낳아요 '));
+      const send = el('button', 'btn small-btn', '🐠 아쿠아리움으로 보내기');
+      send.addEventListener('click', () => {
+        if (!window.confirm(`${josa(fish.name, '을', '를')} 아쿠아리움으로 보낼까요?\n보내면 바다에서 빠지고, 알 찾기로 새 물고기를 키워요.`)) return;
+        this.session.sendToAquarium(fish.id);
         toast(`${josa(fish.name, '이', '가')} 아쿠아리움에 들어왔어요`);
       });
-      const stay = el('button', 'btn', '바다에 남기기 (알을 낳지만 위험)');
-      stay.addEventListener('click', () => this.session.decideAdult(fish.id, false));
-      box.append(toAq, stay);
-      card.append(box);
-    } else if (fish.adultDecided) {
-      card.append(el('div', 'note', '🌊 바다에 남은 성체 · 가끔 알을 낳아요'));
+      row.append(send);
+      card.append(row);
     }
+    if (fish.eggPending) card.append(this.eggChoiceBox(fish));
     if (fish.pendingChoice) card.append(this.crossroadBox(fish));
 
-    // 대물림: 엄마와 몇 대째인지
-    if (fish.parent) card.append(el('div', 'lineage-line', `👪 엄마 ${fish.parent.name} · ${fish.generation}대째`));
+    // 대물림: 엄마와 몇 대째인지(남이 남긴 알이면 엄마의 주인·버릇·재주까지)
+    if (fish.parent) card.append(el('div', 'lineage-line', parentLine(fish.parent, fish.generation)));
     // 버릇: 이름과 효과
     for (const id of fish.traits) {
       const trait = getTrait(id);
@@ -147,6 +145,24 @@ export class FishPanel {
     actions.append(feed, boost);
     card.append(actions);
     return card;
+  }
+
+  /** 알을 낳았을 때: 엄마는 아쿠아리움으로 보내고 알을 키울지, 알은 바다에 두고(다른 유저가 찾을 수 있음) 엄마를 계속 키울지 */
+  private eggChoiceBox(fish: Fish): HTMLElement {
+    const box = el('div', 'adult-choice');
+    box.append(el('div', '', '🥚 알을 낳았어요! 한 번에 한 마리만 키울 수 있어요. 어떻게 할까요?'));
+    const raise = el('button', 'btn primary', `${josa(fish.name, '은', '는')} 아쿠아리움으로, 알을 키우기`);
+    raise.addEventListener('click', () => {
+      this.session.raiseEgg(fish.id);
+      toast(`${josa(fish.name, '이', '가')} 아쿠아리움에 들어가고, 새 알을 키워요`);
+    });
+    const leave = el('button', 'btn', `알은 바다에 두고 ${fish.name} 계속 키우기`);
+    leave.addEventListener('click', () => {
+      this.session.leaveEgg(fish.id);
+      toast('알을 바다에 두었어요. 누군가 알 찾기로 발견할지도 몰라요');
+    });
+    box.append(raise, leave);
+    return box;
   }
 
   /** 갈림길: 질문과 선택지 두 개. 누르면 결과가 바로 나온다 */

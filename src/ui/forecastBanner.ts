@@ -1,6 +1,6 @@
 // 오른쪽 위 예보 알림판: 다가오는·진행 중인 예보(포식자 무리·구경거리)와, 어떻게 하면 좋을지를 알려 준다.
 import { isEgg } from '../sim/body';
-import { isThreat } from '../sim/forecasts';
+import { isThreat, noticedForecasts } from '../sim/forecasts';
 import type { GameSession } from '../game/session';
 import type { Fish, Forecast } from '../sim/types';
 import { el, toast } from './overlay';
@@ -30,7 +30,7 @@ export class ForecastBanner {
   constructor(host: HTMLElement, session: GameSession) {
     this.host = host;
     this.session = session;
-    for (const f of session.state.forecasts) this.announced.add(f.id);
+    for (const f of noticedForecasts(session.state)) this.announced.add(f.id); // 공지 시각이 지난 것만(아직 안 보인 예보는 보일 때 알림)
   }
 
   /** 위협 예보 아래: 그 구역 내 물고기의 목표를 한 번에 「숨어 지내기」로. 다 숨었으면 안내 문구만 */
@@ -52,7 +52,7 @@ export class ForecastBanner {
   render(): void {
     const world = this.session.state;
     this.host.replaceChildren();
-    for (const f of world.forecasts) {
+    for (const f of noticedForecasts(world)) { // 시작 6시간 전부터만 보인다
       const box = el('div', forecastClass(f, world.tick));
       box.append(el('div', 'forecast-title', forecastText(f, world.tick)));
       const mine = world.fish.filter((x) => x.owner === 'player' && x.alive && !isEgg(x) && x.zoneId === f.zoneId);

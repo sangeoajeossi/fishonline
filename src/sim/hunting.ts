@@ -54,6 +54,7 @@ export function canPrey(predator: Fish, prey: Fish, maxRatio: number): boolean {
 function resolveCatch(ctx: TickContext, predator: Fish, target: Fish): void {
   const rival = isRival(predator, target.id) || isRival(target, predator.id);
   target.alive = false;
+  (ctx.world.lastHunts ??= []).push({ predatorId: predator.id, preyId: target.id, caught: true }); // 바다 화면 연출용
   predator.hunger = Math.max(0, predator.hunger - HUNT_SATIATION);
   predator.stats.hunts++;
   logEvent(ctx.world, target, 'eaten', { other: refOf(predator), rival });
@@ -89,6 +90,7 @@ function pickVictim(ctx: TickContext, predator: Fish, target: Fish, maxRatio: nu
 /** 들켰지만 도망쳤다: 쫓긴 쪽엔 위기, 쫓은 쪽(내 물고기)엔 놓친 사냥. 서로 라이벌 횟수가 오른다 */
 function resolveEscape(ctx: TickContext, predator: Fish, target: Fish): void {
   target.stats.escapes++;
+  (ctx.world.lastHunts ??= []).push({ predatorId: predator.id, preyId: target.id, caught: false }); // 바다 화면 연출용
   const asPrey = addRivalry(ctx.world, target, predator);
   const asHunter = addRivalry(ctx.world, predator, target);
   logEvent(ctx.world, target, 'escaped', { other: refOf(predator), count: asPrey, rival: isRival(target, predator.id) });

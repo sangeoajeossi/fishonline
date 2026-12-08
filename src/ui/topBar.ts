@@ -1,5 +1,5 @@
 // 위쪽 막대: 포인트·바다 시각·사는 구역·다음 1시간까지 진행 막대와, 알 사기·시간 건너뛰기·이사·도감·아쿠아리움·앨범·일생 기록·상점·친구·알림 버튼.
-import { PRICE_EGG, TEST_POINTS } from '../game/config';
+import { TEST_POINTS } from '../game/config';
 import type { GameSession } from '../game/session';
 import { el, toast } from './overlay';
 import { getZone } from '../sim/zones';
@@ -25,7 +25,8 @@ export class TopBar {
   private readonly pointsEl = el('span', 'points');
   private readonly timeEl = el('span', 'clock');
   private readonly progressFill = el('div', 'fill');
-  private readonly eggBtn = el('button', 'btn primary', `🥚 알 사기 ${PRICE_EGG}P`);
+  /** 알 찾기(무료): 키우는 물고기가 없을 때만 보인다(한 번에 한 마리) */
+  private readonly eggBtn = el('button', 'btn primary', '🥚 알 찾기');
   private readonly right = el('div', 'bar-right');
   /** 덧붙인 기능의 버튼은 이 버튼(시험용 포인트) 앞에 들어간다 */
   private readonly testBtn: HTMLButtonElement;
@@ -37,7 +38,11 @@ export class TopBar {
     progress.append(this.progressFill);
 
     this.eggBtn.addEventListener('click', () => {
-      if (this.session.buyEgg()) toast('새 알을 바다에 놓았어요. 무엇이 태어날까요?');
+      const egg = this.session.findEgg();
+      if (!egg) return;
+      const zone = getZone(this.session.state.zoneId).name;
+      // 누가 남긴 알인지는 부화할 때 알려 준다(알일 땐 아무 정보도 주지 않음)
+      toast(`${zone}에서 알을 찾았어요! 무엇이 태어날까요?`);
     });
     const skip8 = el('button', 'btn', '⏩ 8시간 비우기');
     skip8.title = '시험용: 8시간 자리를 비운 것처럼 바다를 돌립니다';
@@ -90,6 +95,6 @@ export class TopBar {
     const tick = this.session.state.tick;
     this.pointsEl.textContent = `💰 ${this.session.points}P`;
     this.timeEl.textContent = `${dayNightIcon(tick)} ${dayLabel(tick)} · 📍 ${getZone(this.session.state.zoneId).name}`;
-    this.eggBtn.disabled = this.session.points < PRICE_EGG;
+    this.eggBtn.hidden = this.session.hasFish;
   }
 }

@@ -11,8 +11,8 @@ import { neighborText } from './neighborText';
 /** 어항에서 지켜보는 물고기 이름 색 */
 const FOLLOW_COLOR = 0x9fe7ff;
 
-export function mountFollow({ session, tank, infoBar }: ExtrasDeps): void {
-  infoBar.addPart((fish) => {
+export function mountFollow({ session, tank, infoPanel }: ExtrasDeps): void {
+  infoPanel.addPart((fish) => {
     const on = isFollowed(session.state, fish.id);
     const btn = el('button', `btn${on ? ' on' : ''}`, on ? '★ 지켜보는 중' : '☆ 지켜보기');
     btn.title = `이 물고기 소식을 챙겨 봐요(${MAX_FOLLOW}마리까지)`;
@@ -20,7 +20,7 @@ export function mountFollow({ session, tank, infoBar }: ExtrasDeps): void {
       const result = session.toggleFollow(fish.id);
       if (result === 'full') toast(`지켜보기는 ${MAX_FOLLOW}마리까지예요. 다른 물고기를 먼저 풀어 주세요`);
       else toast(result === 'on' ? `☆ ${fish.name} 소식을 챙겨 볼게요` : '지켜보기를 그만뒀어요');
-      infoBar.show(fish.id); // 버튼 모양을 바로 바꾼다
+      infoPanel.show(fish.id); // 버튼 모양을 바로 바꾼다
     });
     return btn;
   });

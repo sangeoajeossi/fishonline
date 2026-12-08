@@ -112,7 +112,7 @@ const faceOff = (s: Scene) => {
 };
 
 const hatch = (s: Scene) => {
-  put(s.ctx, eggCanvas(), 64, FLOOR + 2);
+  put(s.ctx, eggCanvas(), 64, FLOOR - 3); // 알이 모래에 묻히지 않게 바닥 위에
   put(s.ctx, s.me, 64, FLOOR - 12);
   sparkles(s.ctx, 64, FLOOR - 12, 12);
 };
@@ -124,7 +124,7 @@ const grew = (s: Scene) => {
 
 const laidEgg = (s: Scene) => {
   put(s.ctx, s.me, 58, 38);
-  put(s.ctx, eggCanvas(), 80, FLOOR + 2);
+  put(s.ctx, eggCanvas(), 80, FLOOR - 3); // 알이 모래에 묻히지 않게 바닥 위에
   sparkles(s.ctx, 80, FLOOR - 1, 6);
 };
 

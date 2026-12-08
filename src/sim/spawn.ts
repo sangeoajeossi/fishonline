@@ -5,7 +5,7 @@ import type { Fish, Owner, World } from './types';
 export function newFish(world: World, owner: Owner, ownerName: string, speciesId: string, zoneId: number): Fish {
   return {
     id: world.nextId++, owner, ownerName, speciesId, name: '', zoneId, growth: 0, hunger: 20, alive: true,
-    hatchAt: -1, goal: 'free', adultDecided: false, visited: [zoneId], bornTick: world.tick, birthZone: zoneId,
+    hatchAt: -1, goal: 'free', visited: [zoneId], bornTick: world.tick, birthZone: zoneId,
     stats: { hunts: 0, escapes: 0, eggs: 0, bolds: 0, schoolHours: 0, hungryHours: 0 }, rivals: {}, pendingChoice: null, safeUntil: 0,
     inSchool: false, friends: [], leaveAt: -1, traits: [], variant: '', parent: null, generation: 1, buddy: null, pastBuddies: [], friend: false,
   };

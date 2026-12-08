@@ -29,7 +29,7 @@ export function mountLessons(deps: ExtrasDeps): void {
       const fill = el('div', 'fill');
       fill.style.width = `${Math.round((value / LESSON_GOAL) * 100)}%`;
       track.append(fill);
-      box.append(head, track, el('div', 'muted small', `${value}/${LESSON_GOAL} · 깨어 있으면 저절로 늘고, 어항에서 톡톡 쓰다듬으면 더 빨리 늘어요`));
+      box.append(head, track, el('div', 'muted small', `${value}/${LESSON_GOAL} · 깨어 있으면 저절로 늘고, 바다 화면에서 톡톡 쓰다듬으면 더 빨리 늘어요`));
     } else {
       const options = availableLessons(fish);
       if (options.length > 0) {

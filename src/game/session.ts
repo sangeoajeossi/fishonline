@@ -1,13 +1,13 @@
 // 한 유저의 게임 진행을 맡는다: 현실 시간에 맞춰 바다를 돌리고, 유저가 누른 행동을 바다·지갑·앨범·상점에 전하고, 저장한다.
 import { buildDigest, type Digest } from '../sim/digest';
 import { stepWorld } from '../sim/simulation';
-import type { Goal, LogEvent, World } from '../sim/types';
+import type { Fish, Goal, LogEvent, World } from '../sim/types';
 import {
-  addFriend, addPlayerEgg, boostFish, chooseCrossroad, createWorld, decideAdult, feedFish, moveToZone, removeFriend, rollEggSpecies, setGoal,
+  addFriend, boostFish, chooseCrossroad, createWorld, feedFish, findEgg, hasPlayerFish, leaveEgg, moveToZone, raiseEgg, removeFriend, sendAdultToAquarium, setGoal,
 } from '../sim/world';
 import { pinPhoto, toggleFrame, unpinPhoto, type FrameResult, type PinResult } from './album';
 import {
-  ATTENDANCE_POINTS, DIGEST_MIN_TICKS, MAX_CATCHUP_TICKS, PASS_ATTENDANCE_MULT, PLAY_POINTS_PER_TICK, PRICE_BOOST, PRICE_EGG,
+  ATTENDANCE_POINTS, DIGEST_MIN_TICKS, MAX_CATCHUP_TICKS, PASS_ATTENDANCE_MULT, PLAY_POINTS_PER_TICK, PRICE_BOOST,
   PRICE_FEED, PRICE_MOVE, START_POINTS, TICK_MS,
 } from './config';
 import { clearSave, loadSave, writeSave, type PhotoEntry, type PlayerMeta } from './save';
@@ -58,12 +58,12 @@ export class GameSession {
     this.meta = meta;
   }
 
-  /** 저장이 있으면 불러오고, 없으면 새 바다와 무료 알 하나로 시작한다 */
+  /** 저장이 있으면 불러오고, 없으면 새 바다에서 알 찾기를 한 번 한 채로 시작한다(첫 화면이 비지 않게) */
   static load(): GameSession {
     const save = loadSave();
     if (save) return new GameSession(save.world, save.meta);
     const world = createWorld(Math.floor(Math.random() * 2 ** 31));
-    addPlayerEgg(world, rollEggSpecies(world));
+    findEgg(world);
     return new GameSession(world, newMeta(world));
   }
 
@@ -182,11 +182,14 @@ export class GameSession {
     return true;
   }
 
-  buyEgg(): boolean {
-    if (!this.spend(PRICE_EGG)) return false;
-    addPlayerEgg(this.world, rollEggSpecies(this.world));
-    this.commit();
-    return true;
+  /** 키우는 물고기(알 포함)가 있는지. 없을 때만 알 찾기를 할 수 있다 */
+  get hasFish(): boolean { return hasPlayerFish(this.world); }
+
+  /** 알 찾기(무료): 키우는 물고기가 없으면 아무 구역으로 옮겨 가 알 하나를 찾는다. 찾은 알(없으면 null) */
+  findEgg(): Fish | null {
+    const egg = findEgg(this.world);
+    if (egg) this.commit();
+    return egg;
   }
 
   feed(fishId: number): boolean {
@@ -208,8 +211,21 @@ export class GameSession {
     this.commit();
   }
 
-  decideAdult(fishId: number, toAquarium: boolean): void {
-    decideAdult(this.world, fishId, toAquarium);
+  /** 다 자란 물고기를 아쿠아리움으로 보낸다(그러면 바다에 내 물고기가 없어져 알 찾기를 할 수 있음) */
+  sendToAquarium(fishId: number): void {
+    sendAdultToAquarium(this.world, fishId);
+    this.commit();
+  }
+
+  /** 알을 낳은 성체: 엄마는 아쿠아리움으로, 그 알을 키운다 */
+  raiseEgg(fishId: number): void {
+    raiseEgg(this.world, fishId);
+    this.commit();
+  }
+
+  /** 알을 낳은 성체: 알은 바다에 두고 엄마를 계속 키운다 */
+  leaveEgg(fishId: number): void {
+    leaveEgg(this.world, fishId);
     this.commit();
   }
 

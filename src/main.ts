@@ -5,7 +5,7 @@ import { tagColor } from './game/shop';
 import { buildAlbumContent } from './ui/albumView';
 import { buildDexContent } from './ui/dexView';
 import { buildDigestContent } from './ui/digestView';
-import { FishInfoBar } from './ui/fishInfoBar';
+import { FishInfoPanel } from './ui/fishInfoPanel';
 import { FishPanel } from './ui/fishPanel';
 import { addFullscreenButton } from './ui/fullscreen';
 import { ForecastBanner } from './ui/forecastBanner';
@@ -32,8 +32,8 @@ function mustGet(id: string): HTMLElement {
 async function main(): Promise<void> {
   await loadFishSprites(); // 물고기 그림 파일을 다 불러온 뒤에 어항을 그린다
   const session = GameSession.load();
-  const infoBar = new FishInfoBar(mustGet('fishinfo'), session);
-  const sea = new TankView((fishId) => infoBar.show(fishId));
+  const infoPanel = new FishInfoPanel(mustGet('fishinfo'), session); // 다른 유저 물고기를 누르면 열리는 정보 창
+  const sea = new TankView((fishId) => infoPanel.show(fishId));
   const seaHost = mustGet('sea');
   await sea.init(seaHost);
   addFullscreenButton(seaHost); // 바다 어항 구석의 ⛶: 누르면 화면 가득. TankView가 host 크기에 맞춰 다시 그린다
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   });
 
   // 덧붙인 기능(src/features.ts에서 켜고 끔). 요약 창 칸을 먼저 등록해야 하므로 session.start() 전에 붙인다
-  mountExtras({ session, tank: sea, topBar, feed, infoBar, panel, floats: new FloatTexts(sea) });
+  mountExtras({ session, tank: sea, topBar, feed, infoPanel, panel, floats: new FloatTexts(sea) });
 
   const renderAll = () => {
     topBar.render();
@@ -83,6 +83,7 @@ async function main(): Promise<void> {
     panel.render();
     feed.render();
     forecast.render();
+    infoPanel.refresh(); // 보던 물고기가 떠났거나 잡아먹혔으면 정보 창을 닫는다
   };
   session.onChange(renderAll);
   session.onDigest((digest, news) => {

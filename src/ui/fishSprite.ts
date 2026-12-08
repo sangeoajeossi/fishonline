@@ -15,9 +15,13 @@ const FOLLOW_TURN_GAP = 2;
 const LEADER_MOVE_MIN = 0.05;
 /** 몸짓(콩콩 뛰기·빙글 돌기) 한 번의 길이(초) */
 const EMOTE_SEC = 0.9;
-/** 돌진(사냥·달아나기 연출) 속도(점/초)와 최대 시간(초) */
-const DASH_SPEED = 45;
+/** 돌진(사냥·달아나기 연출) 속도(점/초), 최소·최대 시간(초). 먼 곳도 닿을 때까지 가되 너무 오래 끌지 않게 */
+const DASH_SPEED = 110;
 const DASH_SEC = 0.6;
+const DASH_MAX_SEC = 2.5;
+/** 사라지는 데 걸리는 시간(초): 잡아먹힘(번쩍이며 작아짐) / 그냥 떠남(흐려짐) */
+const VANISH_CAUGHT_SEC = 0.45;
+const VANISH_LEAVE_SEC = 0.6;
 
 /** 재주 몸짓: 콩콩 뛰기 / 빙글 돌기 */
 export type Emote = 'hop' | 'spin';
@@ -56,6 +60,11 @@ export class FishSprite {
   private dashLeft = 0;
   private dashX = 0;
   private dashY = 0;
+  /** 사라지는 중이면: 시작까지 남은 시간, 사라지는 데 걸리는 전체·남은 시간, 잡아먹힌 건지. 전체가 0이면 사라지는 중 아님 */
+  private vanishDelay = 0;
+  private vanishTotal = 0;
+  private vanishLeft = 0;
+  private vanishCaught = false;
 
   constructor(frames: [Texture, Texture], area: Rect, onTap?: () => void) {
     this.frames = frames;
@@ -126,6 +135,7 @@ export class FishSprite {
 
   /** 목표점으로 다가가고, 도착하면 잠깐 머물다 새 목표를 고른다. 가는 방향으로 몸을 돌리고 꼬리를 흔든다 */
   update(dtSec: number): void {
+    if (this.updateVanish(dtSec)) return;
     if (this.dashLeft > 0) {
       this.updateDash(dtSec);
       return;
@@ -175,15 +185,48 @@ export class FishSprite {
     else if (Math.abs(moved) > LEADER_MOVE_MIN) this.facing = moved > 0 ? 1 : -1;
   }
 
-  /** (toX, toY)로 짧게 빠르게 돌진한다(행동 연출 기능 11: 사냥·달아나기). 그쪽을 바라보고, 끝나면 원래 헤엄으로 돌아간다 */
-  dash(toX: number, toY: number): void {
+  /**
+   * 바다에서 빠지는 물고기를 갑자기 없애지 않고 사라지게 한다. caught면 delaySec 뒤(포식자가 덮친 순간) 하얗게 번쩍이며 작아지고,
+   * 아니면 흐려지며 사라진다. 다 사라지면 gone이 true(그때 지운다)
+   */
+  vanish(delaySec: number, caught: boolean): void {
+    this.vanishDelay = delaySec;
+    this.vanishCaught = caught;
+    this.vanishTotal = caught ? VANISH_CAUGHT_SEC : VANISH_LEAVE_SEC;
+    this.vanishLeft = this.vanishTotal;
+  }
+
+  /** 다 사라졌는지 */
+  get gone(): boolean { return this.vanishTotal > 0 && this.vanishLeft <= 0; }
+
+  /** 사라지는 중: 정해진 때가 되면 제자리에서 번쩍이며 작아지거나(잡아먹힘) 흐려진다. true면 이번 프레임은 이걸로 끝 */
+  private updateVanish(dtSec: number): boolean {
+    if (this.vanishTotal <= 0) return false;
+    if (this.vanishDelay > 0) {
+      this.vanishDelay -= dtSec;
+      return this.vanishCaught; // 잡힐 먹잇감은 덮쳐 올 때까지 얼어붙어 제자리(포식자가 닿는 곳에서 사라지게)
+    }
+    this.vanishLeft -= dtSec;
+    const p = Math.min(1, 1 - this.vanishLeft / this.vanishTotal);
+    this.root.alpha = 1 - p;
+    if (this.vanishCaught) {
+      this.root.scale.set(1 - p * 0.6);
+      this.sprite.tint = Math.floor(p * 8) % 2 === 0 ? 0xffffff : 0xff9a8a; // 하양·빨강으로 번쩍
+    }
+    return true;
+  }
+
+  /** (toX, toY)로 짧게 빠르게 돌진한다(사냥·달아나기 연출). 그쪽을 바라보고, 끝나면 원래 헤엄으로 돌아간다. 닿기까지 걸릴 시간(초)을 돌려준다 */
+  dash(toX: number, toY: number): number {
     const hw = this.frames[0].width / 2;
     const hh = this.frames[0].height / 2;
     // 어항 밖으로 나가지 않게 영역 안으로 당긴다
     this.dashX = Math.min(Math.max(toX, this.area.x + hw), this.area.x + this.area.w - hw);
     this.dashY = Math.min(Math.max(toY, this.area.y + hh), this.area.y + this.area.h);
-    this.dashLeft = DASH_SEC;
+    const arrive = Math.hypot(this.dashX - this.px, this.dashY - this.py) / DASH_SPEED;
+    this.dashLeft = Math.min(DASH_MAX_SEC, Math.max(DASH_SEC, arrive));
     if (Math.abs(this.dashX - this.px) > WANDER_TURN_GAP) this.facing = this.dashX > this.px ? 1 : -1;
+    return Math.min(DASH_MAX_SEC, arrive);
   }
 
   /** 돌진 중: 돌진할 점으로 빠르게 가며 꼬리를 빨리 흔든다. 닿거나 시간이 끝나면 멈춘다 */

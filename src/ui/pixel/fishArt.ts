@@ -5,12 +5,12 @@ import { SPECIES } from '../../sim/species';
 import type { Stage, VariantId } from '../../sim/types';
 import { PixelCanvas, mix } from './pixelCanvas';
 
-export type Outline = 'none' | 'mine' | 'rival';
+export type Outline = 'none' | 'mine' | 'rival' | 'buddy';
 type GrownStage = Exclude<Stage, 'egg'>;
 
 /** 성장 단계 → 그림 파일 번호(치어 0 ~ 성체 3) */
 const STAGE_INDEX: Record<GrownStage, number> = { fry: 0, infant: 1, juvenile: 2, adult: 3 };
-const OUTLINE_COLOR: Record<Exclude<Outline, 'none'>, number> = { mine: 0xffffff, rival: 0xff4a3d };
+const OUTLINE_COLOR: Record<Exclude<Outline, 'none'>, number> = { mine: 0xffffff, rival: 0xff4a3d, buddy: 0xff8fd0 }; // 단짝은 분홍
 /** 색 변이별 색띠: 원래 그림의 밝기를 어두운 색~밝은 색 사이로 옮겨 칠한다 */
 const VARIANT_RAMP: Record<Exclude<VariantId, ''>, { dark: number; light: number }> = {
   gold: { dark: 0x7a4a08, light: 0xffe27a },
@@ -112,9 +112,10 @@ export function fishCanvas(speciesId: string, stage: GrownStage, outline: Outlin
 export function eggCanvas(): HTMLCanvasElement {
   const hit = canvasCache.get('egg');
   if (hit) return hit;
-  const pc = new PixelCanvas(5, 5);
-  pc.ellipse(2, 2, 2, 2, (x, y) => (x <= 1 && y <= 1 ? 0xffffff : 0xffe9b8));
-  const canvas = pc.outlined(0xffffff).toCanvas();
+  // 모래 바닥 위에서도 보이게: 7×9 진주알 + 진한 갈색 테두리(흰 테두리는 밝은 모래에 묻혔음), 왼쪽 위 반짝임·오른쪽 아래 그늘
+  const pc = new PixelCanvas(7, 9);
+  pc.ellipse(3, 4, 3, 4, (x, y) => (x <= 2 && y <= 2 ? 0xffffff : x + y >= 8 ? 0xf0b878 : 0xffe6c4));
+  const canvas = pc.outlined(0x5a3410).toCanvas();
   canvasCache.set('egg', canvas);
   return canvas;
 }

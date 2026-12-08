@@ -8,7 +8,7 @@ export function buildFriendsContent(session: GameSession): HTMLElement {
   const render = () => {
     const friends = session.state.friends;
     root.replaceChildren(
-      el('p', 'muted', `친구의 물고기가 내 방에 들어와 같이 살아요. 어항에서 ★이름으로 보이고, 소식에도 「친구」로 나와요. (${friends.length}/${MAX_FRIENDS}명)`),
+      el('p', 'muted', `친구의 물고기가 내 방에 들어와 같이 살아요. 바다 화면에서 ★이름으로 보이고, 소식에도 「친구」로 나와요. (${friends.length}/${MAX_FRIENDS}명)`),
       el('p', 'muted small', '시험용: 실제 친구 연결은 아직 없어서, 아무 이름이나 넣으면 그 이름의 가짜 친구가 생겨요.'),
     );
 

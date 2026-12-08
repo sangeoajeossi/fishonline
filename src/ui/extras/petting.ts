@@ -24,7 +24,7 @@ export function mountPetting({ session, tank, panel, floats }: ExtrasDeps): void
 
   panel.addSection((fish) => {
     const value = affectionOf(fish);
-    return el('div', 'affection-line', `💗 친밀도 ${value} · ${affectionName(value)}${value < GREET_AFFECTION ? ' (어항에서 톡 누르면 올라요)' : ''}`);
+    return el('div', 'affection-line', `💗 친밀도 ${value} · ${affectionName(value)}${value < GREET_AFFECTION ? ' (바다 화면에서 톡 누르면 올라요)' : ''}`);
   });
 
   addDigestSection((s) => {

@@ -1,23 +1,24 @@
 // 바다(World)를 새로 만들고, 내 알을 놓고, 유저가 누르는 즉시 행동(밥·성장 촉진·목표·성체 선택·갈림길·이사·친구)을 처리한다.
-import { isAdultChoicePending } from './body';
+import { stageOf } from './body';
 import { endAllBuddies } from './buddies';
 import { logEvent } from './context';
 import { resolveCrossroad } from './crossroads';
 import { addFriendName, removeFriendName } from './friends';
 import { applyGrowth } from './growth';
 import { recordLifeCard } from './lifeCards';
-import { PET_NAMES } from './names';
+import { OWNER_NAMES, PET_NAMES } from './names';
 import { bringFriendFish, populateZone } from './others';
-import { pickWeighted, random } from './rng';
+import { chance, pick, pickWeighted, random } from './rng';
 import { newFish } from './spawn';
 import { RARITY_WEIGHT, SPECIES, getSpecies } from './species';
+import { dressNeighbor } from './neighborTraits';
 import { inheritTrait } from './traits';
-import type { DexEntry, Fish, Goal, World } from './types';
+import type { DexEntry, Fish, Goal, ParentInfo, World } from './types';
 import { inheritVariant, rollPlayerVariant } from './variants';
-import { fitsZone, getZone } from './zones';
+import { fitsZone, getZone, ZONES } from './zones';
 
 /** 저장 형식 번호. 형식이 바뀌면 올려서 옛 저장을 버린다 */
-export const WORLD_VERSION = 8;
+export const WORLD_VERSION = 9; // 9: 한 번에 한 마리만 키우기로 바뀌어 옛 저장(여러 마리)은 새로 시작
 /** 처음 사는 구역: 산호초(색이 가장 화려해서 첫인상이 좋음) */
 export const START_ZONE = 0;
 /** 알을 받고 부화까지 걸리는 시간(tick) */
@@ -65,6 +66,67 @@ export function addChildEgg(world: World, parent: Fish): Fish {
   return egg;
 }
 
+/** 알 찾기로 찾은 알이 다른 유저가 남긴 알일 확률(나머지는 그냥 바다에 있던 알) */
+const FOREIGN_EGG_CHANCE = 0.5;
+/** 다른 유저가 남긴 알의 엄마가 몇 대째일 수 있는지(최대) */
+const FOREIGN_MAX_GENERATION = 4;
+/** 남긴 알 기록을 몇 개까지 둘지 */
+const MAX_LEFT_EGGS = 30;
+
+/** 키우는 내 물고기(알 포함)가 있는지. 한 번에 한 마리만 키운다 */
+export function hasPlayerFish(world: Readonly<World>): boolean {
+  return world.fish.some((f) => f.owner === 'player' && f.alive);
+}
+
+/**
+ * 알 찾기(무료): 키우는 물고기가 없을 때만. 아무 구역으로 이사하고 거기서 알 하나를 찾는다.
+ * 절반은 그냥 바다의 알, 절반은 다른 유저가 남긴 알(엄마 정보가 붙고 엄마 버릇 하나·색 변이를 물려받을 수 있음). 못 찾으면 null
+ */
+export function findEgg(world: World): Fish | null {
+  if (hasPlayerFish(world)) return null;
+  const zone = ZONES[Math.floor(random(world) * ZONES.length)];
+  if (zone.id !== world.zoneId) moveToZone(world, zone.id);
+  const speciesId = rollEggSpecies(world);
+  if (!chance(world, FOREIGN_EGG_CHANCE)) return addPlayerEgg(world, speciesId);
+  return addForeignEgg(world, speciesId);
+}
+
+/** 다른 유저가 남긴 알: 그 유저의 다 자란 엄마 물고기를 지어내(버릇·재주는 다른 유저 물고기와 같은 규칙) 엄마 정보로 적는다. 엄마는 바다엔 넣지 않는다 */
+function addForeignEgg(world: World, speciesId: string): Fish {
+  const owner = pick(world, OWNER_NAMES) ?? OWNER_NAMES[0];
+  const mother = newFish(world, 'other', owner, speciesId, world.zoneId);
+  mother.name = pick(world, PET_NAMES) ?? PET_NAMES[0];
+  mother.growth = 100;
+  mother.variant = rollPlayerVariant(world);
+  dressNeighbor(world, mother);
+  const egg = addPlayerEgg(world, speciesId);
+  const parent: ParentInfo = { id: mother.id, name: mother.name, ownerName: owner, speciesId, traits: [...mother.traits], taught: [...(mother.care?.taught ?? [])] };
+  egg.parent = parent;
+  egg.generation = 2 + Math.floor(random(world) * FOREIGN_MAX_GENERATION);
+  egg.traits = inheritTrait(world, mother);
+  egg.variant = inheritVariant(world, mother.variant);
+  return egg;
+}
+
+/** 알을 낳은 성체: 엄마는 아쿠아리움으로 보내고 그 알을 키운다(대물림) */
+export function raiseEgg(world: World, id: number): void {
+  const fish = findPlayerFish(world, id);
+  if (!fish?.eggPending) return;
+  fish.eggPending = false;
+  addChildEgg(world, fish);
+  sendToAquarium(world, fish);
+}
+
+/** 알을 낳은 성체: 알은 바다에 두고(다른 유저가 알 찾기로 발견할 수 있음) 엄마를 계속 키운다 */
+export function leaveEgg(world: World, id: number): void {
+  const fish = findPlayerFish(world, id);
+  if (!fish?.eggPending) return;
+  fish.eggPending = false;
+  const left = (world.leftEggs ??= []);
+  left.push({ tick: world.tick, zoneId: fish.zoneId, speciesId: fish.speciesId, parentName: fish.name });
+  if (left.length > MAX_LEFT_EGGS) left.splice(0, left.length - MAX_LEFT_EGGS);
+}
+
 /** 이미 쓴 이름과 겹치지 않게 이름을 붙인다 */
 function pickName(world: World): string {
   const base = PET_NAMES[Math.floor(random(world) * PET_NAMES.length)];
@@ -100,16 +162,17 @@ export function setGoal(world: World, id: number, goal: Goal): void {
   if (fish) fish.goal = goal;
 }
 
-/** 성체 선택. 아쿠아리움이면 바다에서 빼서 컬렉션에 넣고, 바다면 남겨서 알을 낳게 한다 */
-export function decideAdult(world: World, id: number, toAquarium: boolean): void {
+/** 다 자란 내 물고기를 원할 때 아쿠아리움으로 보낸다(성체가 돼도 고르라고 강요하지 않고, 그대로 바다에서 지내며 알을 낳을 수 있음) */
+export function sendAdultToAquarium(world: World, id: number): void {
   const fish = findPlayerFish(world, id);
-  if (!fish || !isAdultChoicePending(fish)) return;
-  if (!toAquarium) {
-    fish.adultDecided = true;
-    return;
-  }
+  if (!fish || stageOf(fish) !== 'adult') return;
+  sendToAquarium(world, fish);
+}
+
+/** 바다에서 빼서 아쿠아리움 컬렉션에 넣는다(일생 카드를 남기고 도감에 수집 표시) */
+function sendToAquarium(world: World, fish: Fish): void {
   recordLifeCard(world, fish, 'aquarium');
-  world.fish = world.fish.filter((f) => f.id !== id);
+  world.fish = world.fish.filter((f) => f.id !== fish.id);
   world.aquarium.push({ id: fish.id, speciesId: fish.speciesId, name: fish.name, collectedTick: world.tick, variant: fish.variant });
   world.dex[fish.speciesId].collected = true;
 }
@@ -120,7 +183,9 @@ export function hatch(world: World, fish: Fish): void {
   fish.bornTick = world.tick;
   fish.birthZone = fish.zoneId;
   world.dex[fish.speciesId].met = true;
-  logEvent(world, fish, 'hatch', { parentName: fish.parent?.name });
+  // 다른 유저가 남긴 알이면 「바다사랑의 나리의 알에서」처럼 주인 이름까지
+  const parent = fish.parent;
+  logEvent(world, fish, 'hatch', { parentName: parent ? (parent.ownerName ? `${parent.ownerName}의 ${parent.name}` : parent.name) : undefined });
 }
 
 /** 갈림길 선택: 누르는 즉시 결과가 나온다 */

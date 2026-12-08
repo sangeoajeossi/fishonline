@@ -34,7 +34,3 @@ export function refOf(fish: Fish): FishRefData {
   };
 }
 
-/** 성체가 됐는데 아직 아쿠아리움/바다를 안 고른 유저 물고기인지 */
-export function isAdultChoicePending(fish: Fish): boolean {
-  return fish.owner === 'player' && fish.alive && stageOf(fish) === 'adult' && !fish.adultDecided;
-}

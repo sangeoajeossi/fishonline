@@ -13,3 +13,7 @@ paths:
 - 폰 화면을 고침 > `src/style.css` 맨 아래 `@media (max-width: 760px), (max-height: 520px)` 한 덩이 안에서만 고친다. 데스크톱 배치는 건드리지 않는다.
 - Pixi 앱을 지움 > `app.destroy(true)` 금지. 첫 인자 `true`는 공용 자원(배치 풀)까지 지워 다른 Pixi 앱(바다 어항)이 검게 멈춘다. `ui/aquariumView.ts`의 `destroyApp`처럼 `{ removeView: true }`만 준다.
 - Pixi 캔버스 상자 크기를 CSS로 바꿈(전체화면 등) > `resizeTo`는 창 크기 변경만 따라간다. `ui/tankView.ts`의 `init`처럼 `ResizeObserver`에서 `app.resize()`를 부른다.
+- 화면에 보이는 문구 > 「어항」이라고 쓰지 않는다(여긴 어항이 아니라 자연 바다, 사용자가 여러 번 지적). 「바다」「바다 화면」으로 쓴다. 코드 이름(`TankView`)·주석은 그대로 둬도 된다.
+- 갈림길 결과를 더함 > `sim/crossroads.ts`의 선택지 `outcomes` 표에 `feast`·`scare`·`tire`·`quiet`·`shelter`·`treasure` 도우미로 줄을 더한다(무게로 뽑힘). 같은 선택에 결과가 하나뿐이면 새로움이 없다(사용자 지적).
+- 예보를 화면에 보여 줌 > `world.forecasts` 대신 `sim/forecasts.ts`의 `noticedForecasts`(시작 6시간 전부터)로 읽는다.
+- 바다 화면에서 물고기 그림을 지움 > 바로 `destroy` 하지 말고 `tankView.ts`의 `letGo`로 `leaving`에 넘겨 사라지는 연출 뒤 지운다(갑자기 없어지면 사용자가 모션 없다고 지적함).
