@@ -43,6 +43,8 @@ export interface PlayerMeta {
   guestbook?: GuestNote[];
   /** 방명록(기능 9): 스티커를 남긴 주인 이름 → 남긴 바다 날짜 */
   stickersGiven?: Record<string, number>;
+  /** 방명록(기능 9): 아직 소식으로 알리지 않은 새 글 수(여러 날 비워도 소식은 한 줄로 합쳐 알림) */
+  guestbookUnread?: number;
 }
 
 /** 앨범 사진 한 장: 사건과, 물고기가 사라져도 남게 복사해 둔 이름·종·색 변이 */

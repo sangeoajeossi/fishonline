@@ -15,7 +15,7 @@ import { buyItem, hasPass, selectTag } from './shop';
 import { giveLike, runSocialDay, sendShell } from './social';
 import { pet, type PetResult } from './care';
 import { toggleFollow, type FollowResult } from './follow';
-import { leaveSticker, runGuestbookDay } from './guestbook';
+import { leaveSticker, runGuestbookDay, takeGuestbookNews } from './guestbook';
 import { setLesson } from '../sim/lessons';
 import { addTreasure } from '../sim/treasures';
 
@@ -113,13 +113,13 @@ export class GameSession {
       if (day <= this.meta.lastSocialDay) continue;
       this.meta.lastSocialDay = day;
       this.meta.socialNews.push(...runSocialDay(this.meta, day, this.world.aquarium.length));
-      this.meta.socialNews.push(...runGuestbookDay(this.meta, this.world, day)); // 방명록(기능 9)
+      runGuestbookDay(this.meta, this.world, day); // 방명록(기능 9)
     }
   }
 
   /** 쌓인 소식을 꺼내 비운다 */
   private takeNews(): string[] {
-    return this.meta.socialNews.splice(0);
+    return [...this.meta.socialNews.splice(0), ...takeGuestbookNews(this.meta)]; // 방명록(기능 9): 며칠치 새 글을 한 줄로
   }
 
   /** 현실 시간이 흐른 만큼 바다를 돌린다. 화면을 보고 있었으면 시간당 포인트를 주고 소식을 바로 알린다 */

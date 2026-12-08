@@ -7,6 +7,12 @@ export interface SwimTarget { readonly x: number; readonly y: number }
 
 /** 무리를 따라갈 때 최소 속도(무리 중심보다 빨라야 뒤처지지 않음) */
 const FOLLOW_SPEED = 10;
+/** 혼자 다닐 때: 가로로 이만큼(점) 넘게 떨어진 곳으로 갈 때만 몸을 돌린다 */
+const WANDER_TURN_GAP = 0.5;
+/** 따라갈 때: 제자리까지 이만큼(점) 넘게 떨어졌으면 그쪽으로 몸을 돌린다. 그보다 가까우면 대상이 가는 쪽을 본다 */
+const FOLLOW_TURN_GAP = 2;
+/** 대상이 한 프레임에 이보다 적게(점) 움직였으면 방향이 바뀐 걸로 치지 않는다(무리가 덜컹거리며 뒤집히지 않게) */
+const LEADER_MOVE_MIN = 0.05;
 /** 몸짓(콩콩 뛰기·빙글 돌기) 한 번의 길이(초) */
 const EMOTE_SEC = 0.9;
 
@@ -35,6 +41,10 @@ export class FishSprite {
   private leader: SwimTarget | null = null;
   private offsetX = 0;
   private offsetY = 0;
+  /** 바라보는 쪽(1 = 오른쪽, -1 = 왼쪽). 옆으로는 이쪽으로만 헤엄친다 */
+  private facing: 1 | -1 = 1;
+  /** 따라가는 대상의 지난 프레임 가로 위치(대상이 가는 방향을 재려고). 없으면 null */
+  private lastLeaderX: number | null = null;
   /** 하고 있는 몸짓과 남은 시간(초) */
   private emoteKind: Emote | null = null;
   private emoteLeft = 0;
@@ -77,6 +87,7 @@ export class FishSprite {
   /** 무리 중심을 따라 헤엄치게 한다. null이면 다시 혼자 돌아다닌다 */
   follow(leader: SwimTarget | null, offsetX = 0, offsetY = 0): void {
     if (this.leader && !leader) this.pickTarget();
+    if (leader !== this.leader) this.lastLeaderX = null; // 대상이 바뀌면 방향 재기를 새로 시작
     this.leader = leader;
     this.offsetX = offsetX;
     this.offsetY = offsetY;
@@ -112,14 +123,17 @@ export class FishSprite {
     const dx = this.targetX - this.px;
     const dy = this.targetY - this.py;
     const dist = Math.hypot(dx, dy);
+    this.chooseFacing(dx);
     if (dist < 1) {
       if (!this.leader && Math.random() < dtSec * 0.8) this.pickTarget();
     } else {
       const step = Math.min(dist, (this.leader ? Math.max(this.speed, FOLLOW_SPEED) : this.speed) * dtSec);
-      this.px += (dx / dist) * step;
+      const moveX = (dx / dist) * step;
+      // 옆으로는 바라보는 쪽으로만 움직인다(물고기는 뒤로 헤엄치지 않음). 반대쪽 작은 어긋남은 위아래만 움직이며 무리가 다가오길 기다린다
+      if (Math.sign(moveX) === this.facing) this.px += moveX;
       this.py += (dy / dist) * step * 0.6; // 위아래보다 옆으로 더 많이 헤엄친다
-      if (Math.abs(dx) > (this.leader ? 2 : 0.5)) this.sprite.scale.x = dx > 0 ? 1 : -1; // 무리 속에선 제자리에서 자꾸 뒤집히지 않게
     }
+    this.sprite.scale.x = this.facing;
     this.frameTime += dtSec * (dist < 1 ? 2 : 5);
     const next = Math.floor(this.frameTime) % 2;
     if (next !== this.frameIndex) {
@@ -128,6 +142,22 @@ export class FishSprite {
     }
     this.place();
     this.updateEmote(dtSec);
+  }
+
+  /**
+   * 바라볼 쪽을 정한다. 혼자 다니면 가는 쪽. 따라가면 제자리가 멀 땐 그쪽, 가까우면 대상(무리 중심·단짝)이 움직이는 쪽.
+   * 무리 속에서 제자리 근처의 작은 어긋남으로 자꾸 뒤집히지 않게 하면서도, 무리가 방향을 틀면 같이 돈다.
+   */
+  private chooseFacing(dx: number): void {
+    if (!this.leader) {
+      this.lastLeaderX = null;
+      if (Math.abs(dx) > WANDER_TURN_GAP) this.facing = dx > 0 ? 1 : -1;
+      return;
+    }
+    const moved = this.lastLeaderX === null ? 0 : this.leader.x - this.lastLeaderX;
+    this.lastLeaderX = this.leader.x;
+    if (Math.abs(dx) > FOLLOW_TURN_GAP) this.facing = dx > 0 ? 1 : -1;
+    else if (Math.abs(moved) > LEADER_MOVE_MIN) this.facing = moved > 0 ? 1 : -1;
   }
 
   /** 재주 몸짓을 한 번 한다(가르치기 기능 2·쓰다듬기 기능 3에서 부름) */
@@ -143,6 +173,7 @@ export class FishSprite {
     const t = EMOTE_SEC - this.emoteLeft;
     if (this.emoteLeft <= 0) {
       this.sprite.y = 0;
+      this.sprite.scale.x = this.facing; // 빙글 돌기가 끝나면 원래 바라보던 쪽으로
       this.emoteKind = null;
       return;
     }

@@ -49,9 +49,9 @@ function noteIdeas(meta: PlayerMeta, world: Readonly<World>): string[] {
   return ideas;
 }
 
-/** 바다의 하루가 지날 때: 어제 스티커를 남긴 주인의 답글과 구경꾼 글을 쌓고, 소식 문장을 돌려준다 */
-export function runGuestbookDay(meta: PlayerMeta, world: Readonly<World>, day: number): string[] {
-  if (!isOn('guestbook')) return [];
+/** 바다의 하루가 지날 때: 어제 스티커를 남긴 주인의 답글과 구경꾼 글을 쌓고, 새 글 수를 알릴 몫으로 더해 둔다 */
+export function runGuestbookDay(meta: PlayerMeta, world: Readonly<World>, day: number): void {
+  if (!isOn('guestbook')) return;
   const notes = (meta.guestbook ??= []);
   let added = 0;
   for (const [owner, given] of Object.entries(meta.stickersGiven ?? {})) {
@@ -68,5 +68,13 @@ export function runGuestbookDay(meta: PlayerMeta, world: Readonly<World>, day: n
     added++;
   }
   if (notes.length > MAX_NOTES) notes.splice(0, notes.length - MAX_NOTES);
-  return added > 0 ? [`📒 방명록에 새 글 ${added}개가 남았어요 (🐠 아쿠아리움에서 보기)`] : [];
+  // 날마다 소식을 한 줄씩 쌓지 않고 개수만 모아 둔다(며칠 비웠다 와도 요약 창에 한 줄)
+  meta.guestbookUnread = Math.min(MAX_NOTES, (meta.guestbookUnread ?? 0) + added);
+}
+
+/** 모아 둔 새 글 수를 소식 한 줄로 꺼내고 비운다. 새 글이 없으면 빈 목록 */
+export function takeGuestbookNews(meta: PlayerMeta): string[] {
+  const count = meta.guestbookUnread ?? 0;
+  meta.guestbookUnread = 0;
+  return count > 0 ? [`📒 방명록에 새 글 ${count}개가 남았어요 (🐠 아쿠아리움에서 보기)`] : [];
 }
