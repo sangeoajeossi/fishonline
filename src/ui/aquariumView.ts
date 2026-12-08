@@ -35,8 +35,8 @@ export class AquariumView {
   /** 닫혔는지. 수조가 다 뜨기(init) 전에 닫히면, 준비가 끝나는 대로 바로 지운다 */
   private closed = false;
 
-  /** host 안에 수조를 만들고 장식과 물고기를 띄운다 */
-  async open(host: HTMLElement, contents: AquariumContents): Promise<void> {
+  /** host 안에 수조를 만들고 장식과 물고기를 띄운다. onTapFish가 있으면 물고기를 누를 때 몇 번째 물고기인지 알려 준다 */
+  async open(host: HTMLElement, contents: AquariumContents, onTapFish?: (index: number) => void): Promise<void> {
     const app = new Application();
     await app.init({ width: TANK_W * SCALE, height: TANK_H * SCALE, background: 0x050b14, antialias: false, roundPixels: true });
     // 기다리는 사이 창이 닫혔으면 앱이 안 보이는 곳에서 계속 돌지 않게 바로 지운다
@@ -61,8 +61,9 @@ export class AquariumView {
     const labels = new Container();
     app.stage.addChild(tank, labels);
 
-    const items = contents.fish.map((f) => {
-      const sprite = new FishSprite(fishFrames(f.speciesId, 'adult', 'none', f.variant), swimsLow(f.speciesId) ? LOW_AREA : OPEN_AREA);
+    const items = contents.fish.map((f, i) => {
+      const tap = onTapFish ? () => onTapFish(i) : undefined; // 수조 물고기를 누르면 정보 창(수조 무대)
+      const sprite = new FishSprite(fishFrames(f.speciesId, 'adult', 'none', f.variant), swimsLow(f.speciesId) ? LOW_AREA : OPEN_AREA, tap);
       tank.addChild(sprite.view);
       const label = new Text({ text: f.name, style: { fontSize: 12, fill: contents.tagColor, fontWeight: 'bold' } });
       label.anchor.set(0.5, 1);

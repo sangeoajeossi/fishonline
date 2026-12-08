@@ -3,7 +3,7 @@ import { buildDigest, type Digest } from '../sim/digest';
 import { stepWorld } from '../sim/simulation';
 import type { Fish, Goal, LogEvent, World } from '../sim/types';
 import {
-  addFriend, boostFish, chooseCrossroad, createWorld, feedFish, findEgg, hasPlayerFish, leaveEgg, moveToZone, raiseEgg, removeFriend, sendAdultToAquarium, setGoal,
+  addFriend, boostFish, chooseCrossroad, createWorld, feedFish, findEgg, hasPlayerFish, leaveEgg, moveToZone, nameFish, raiseEgg, removeFriend, sendAdultToAquarium, setGoal, suggestName,
 } from '../sim/world';
 import { pinPhoto, toggleFrame, unpinPhoto, type FrameResult, type PinResult } from './album';
 import {
@@ -210,6 +210,16 @@ export class GameSession {
     setGoal(this.world, fishId, goal);
     this.commit();
   }
+
+  /** 막 태어난 내 물고기 이름을 짓는다. 빈 이름이면 false */
+  nameFish(fishId: number, name: string): boolean {
+    if (!nameFish(this.world, fishId, name)) return false;
+    this.commit();
+    return true;
+  }
+
+  /** 이름 짓기 칸에 넣어 둘 추천 이름 */
+  suggestName(): string { return suggestName(this.world); }
 
   /** 다 자란 물고기를 아쿠아리움으로 보낸다(그러면 바다에 내 물고기가 없어져 알 찾기를 할 수 있음) */
   sendToAquarium(fishId: number): void {

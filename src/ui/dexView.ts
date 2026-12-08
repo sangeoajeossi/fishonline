@@ -6,7 +6,8 @@ import type { DexEntry, SpeciesDef, World } from '../sim/types';
 import { VARIANT_IDS, VARIANT_NAME } from '../sim/variants';
 import { el, openModal } from './overlay';
 import { buildPhotoCard } from './photoView';
-import { habitLines } from './text';
+import { habitRows } from './text';
+import { infoRow } from './fishInfoPanel';
 
 /** 그 종의 명장면 창: 채운 칸은 사진, 빈 칸은 이름만 */
 function buildScenes(sp: SpeciesDef, entry: DexEntry): HTMLElement {
@@ -40,9 +41,9 @@ export function buildDexContent(world: Readonly<World>): HTMLElement {
     swatch.style.background = entry.grown ? `#${sp.color.toString(16).padStart(6, '0')}` : '#33475b';
     card.append(swatch, el('b', '', entry.grown ? sp.name : '???'));
     if (entry.grown) {
-      // 습성은 한 단어가 아니라 문장으로
-      for (const line of habitLines(sp.id)) card.append(el('div', 'muted small', line));
-      card.append(el('div', 'muted small', `📏 최대 ${sp.adultSize}cm`));
+      // 습성: 정보 창과 같은 「항목: 값」 줄
+      for (const [label, value] of habitRows(sp.id)) card.append(infoRow(label, value));
+      card.append(infoRow('크기', `최대 ${sp.adultSize}cm`));
       const badges = el('div', 'badges');
       badges.append(el('span', 'badge on', '성체 키움'), el('span', `badge${entry.collected ? ' on' : ''}`, '수집'));
       // 색 변이: 키운 것만 불이 들어온다

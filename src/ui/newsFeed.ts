@@ -23,13 +23,17 @@ interface NewsLine {
   text: string;
 }
 
-/** 사건을 차례대로 보며, 같은 시각에 이미 같은 문장의 줄이 있으면 이름만 더한다 */
+/**
+ * 사건을 차례대로 보며, 같은 시각에 이미 같은 문장의 줄이 있으면 이름만 더한다.
+ * 한 번에 한 마리만 키우므로 지금 키우는 물고기의 사건엔 이름을 붙이지 않는다(빈 이름). 떠난 예전 물고기 사건에만 이름
+ */
 function groupEvents(world: Readonly<World>, events: readonly LogEvent[]): NewsLine[] {
   const lines: NewsLine[] = [];
+  const current = new Set(world.fish.filter((f) => f.owner === 'player' && f.alive).map((f) => f.id));
   for (const e of events) {
     const ref = findFishRef(world, e.fishId);
     const text = eventText(e, ref);
-    const name = ref?.name ?? '';
+    const name = current.has(e.fishId) ? '' : ref?.name ?? '';
     let same: NewsLine | undefined;
     for (let i = lines.length - 1; i >= 0 && lines[i].tick === e.tick; i--) {
       if (lines[i].text === text) { same = lines[i]; break; }
@@ -42,6 +46,7 @@ function groupEvents(world: Readonly<World>, events: readonly LogEvent[]): NewsL
 
 /** 「나리」 / 「나리·단풍」 / 「나리·단풍 외 6마리」 */
 function namesLabel(names: readonly string[]): string {
+  names = names.filter((n) => n !== ''); // 지금 키우는 물고기는 이름 없이
   const shown = names.slice(0, NAMES_SHOWN).join('·');
   return names.length > NAMES_SHOWN ? `${shown} 외 ${names.length - NAMES_SHOWN}마리` : shown;
 }
@@ -59,6 +64,8 @@ export class NewsFeed {
   private readonly tabs: FeedTab[] = [];
   /** 고른 탭. -1이면 기본(내 물고기 소식) */
   private activeTab = -1;
+  /** 접혀 있는지(바다 화면을 넓게 보려고 제목 줄만 남김) */
+  private collapsed = false;
 
   constructor(host: HTMLElement, session: GameSession) {
     this.host = host;
@@ -71,10 +78,19 @@ export class NewsFeed {
     this.tabs.push(tab);
   }
 
-  /** 제목 줄: 탭이 없으면 「바다 소식」, 있으면 「바다 소식 | 이웃 …」 탭 버튼 */
+  /** 제목 줄: 탭이 없으면 「바다 소식」, 있으면 「바다 소식 | 이웃 …」 탭 버튼. 오른쪽 끝에 접기·펼치기 */
   private titleRow(): HTMLElement {
-    if (this.tabs.length === 0) return el('h3', 'panel-title', '바다 소식');
     const row = el('div', 'feed-tabs');
+    const fold = el('button', 'chip fold', this.collapsed ? '펼치기' : '접기');
+    fold.addEventListener('click', () => {
+      this.collapsed = !this.collapsed;
+      this.host.classList.toggle('collapsed', this.collapsed);
+      fold.textContent = this.collapsed ? '펼치기' : '접기';
+    });
+    if (this.tabs.length === 0) {
+      row.append(el('h3', 'panel-title', '바다 소식'), fold);
+      return row;
+    }
     const names = ['바다 소식', ...this.tabs.map((t) => t.label())];
     names.forEach((name, i) => {
       const b = el('button', `chip${this.activeTab === i - 1 ? ' on' : ''}`, name);
@@ -84,6 +100,7 @@ export class NewsFeed {
       });
       row.append(b);
     });
+    row.append(fold);
     return row;
   }
 
@@ -101,7 +118,8 @@ export class NewsFeed {
     const lines = groupEvents(world, world.events.slice(-SCAN_EVENTS)).slice(-MAX_ROWS).reverse();
     for (const line of lines) {
       const row = el('div', `news-row ${line.type}`);
-      row.append(el('span', 'time', dayLabel(line.tick)), el('b', '', ` ${namesLabel(line.names)} `), document.createTextNode(line.text));
+      const who = namesLabel(line.names);
+      row.append(el('span', 'time', dayLabel(line.tick)), ...(who ? [el('b', 'past-name', ` ${who}`)] : []), document.createTextNode(` ${line.text}`));
       this.host.append(row);
     }
   }
@@ -113,7 +131,10 @@ export class NewsFeed {
     const watching = world.tick - this.lastShownTick <= 2;
     const fresh = watching ? world.events.filter((e) => e.tick > this.lastShownTick && TOAST_TYPES.has(e.type) && findFishRef(world, e.fishId)) : [];
     // 여러 마리가 같은 일을 겪으면 알림도 한 번만(묶은 줄 하나당 알림 하나)
-    for (const line of groupEvents(world, fresh)) toast(`${namesLabel(line.names)}: ${line.text}`);
+    for (const line of groupEvents(world, fresh)) {
+      const who = namesLabel(line.names);
+      toast(who ? `${who}: ${line.text}` : line.text);
+    }
     this.lastShownTick = world.tick;
   }
 

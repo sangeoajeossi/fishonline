@@ -1,106 +1,172 @@
 /* 프로토타입 화면 배치: 위 막대 / 왼쪽 바다 / 오른쪽 내 물고기 / 아래 바다 소식 */
+/* 디자인 기준: 바다 화면의 픽셀 그림이 주인공. 둘레의 창은 「픽셀 창」(모서리가 한 칸 깎인 2점 테두리)과 픽셀 제목 글꼴로 이어 주고,
+   색은 남색 대시보드 대신 해초 숲 물빛(짙은 청록) + 햇빛 든 모래색 하나만 강조로 쓴다. 나머지는 조용히 */
+:root {
+  --ink: #0e2a2c;        /* 바탕: 해초 숲 깊은 물 */
+  --ink-deep: #081d1f;   /* 위 막대·바다 화면 둘레 */
+  --panel: #133638;      /* 창 바탕 */
+  --panel-2: #1a4442;    /* 버튼·한 단계 위 */
+  --line: #2f6460;       /* 픽셀 테두리 */
+  --line-dim: #1f4a47;   /* 구분선·빈 막대 */
+  --text: #e9f2e6;       /* 물거품 흰색 */
+  --muted: #93b5a9;
+  --sand: #f0c869;       /* 강조: 햇빛 든 모래(주요 버튼·고른 것) */
+  --sand-edge: #a98632;
+  --sand-ink: #33260a;
+  --coral: #ff8f78;      /* 위험 */
+  --seaglass: #8fe3b4;   /* 반가움 */
+  --pixel: 'Galmuri11', 'Galmuri14', 'Malgun Gothic', sans-serif;
+  --body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
-  background: #081a2c; color: #e6eef5; font-size: 14px;
+  font-family: var(--body);
+  background: var(--ink); color: var(--text); font-size: 14px;
   display: flex; flex-direction: column;
+  /* 한글은 낱말 중간에서 줄을 바꾸지 않는다(「구 / 경」처럼 끊기면 읽기 힘듦). 아주 긴 낱말만 넘치지 않게 끊는다 */
+  word-break: keep-all; overflow-wrap: anywhere;
 }
+/* 버튼 글자는 줄을 바꾸지 않는다 */
+.btn, .chip { white-space: nowrap; }
+/* 희귀 색 물고기 종 이름 옆 ✨: 살짝 반짝인다 */
+.rare-mark { display: inline-block; animation: rare-twinkle 1.6s ease-in-out infinite; }
+@keyframes rare-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+@media (prefers-reduced-motion: reduce) { .rare-mark { animation: none; } }
 
+/* 위 줄: 바다 위에 얹은 얇은 반투명 줄. 왼쪽은 상태(포인트·시각·구역), 오른쪽은 알 찾기와 메뉴 */
 #topbar {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 8px 14px; background: #0d2740; border-bottom: 1px solid #1e3d5c;
+  position: relative; z-index: 6;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 8px 14px; background: var(--ink-deep); border-bottom: 2px solid var(--line-dim);
 }
-.bar-left, .bar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.logo { font-size: 16px; letter-spacing: 0.5px; }
-.points, .clock { font-variant-numeric: tabular-nums; }
-.hour-progress { width: 80px; height: 6px; background: #1e3d5c; border-radius: 3px; overflow: hidden; }
-.hour-progress .fill { height: 100%; background: #6fd3ff; }
+.bar-left, .bar-right { display: flex; align-items: center; gap: 14px; }
+.bar-right { position: relative; gap: 8px; }
+.logo { font-family: var(--pixel); font-size: 22px; font-weight: 700; color: var(--sand); }
+.points, .clock, .zone { font-family: var(--pixel); font-size: 12px; }
+.zone { color: var(--seaglass); }
+/* 카테고리 탭: 누르면 그 탭 아래로 목록이 펼쳐진다 */
+.menu-tabs { display: flex; gap: 2px; }
+.menu-tab { position: relative; }
+#topbar .tab-btn.open { color: var(--sand); background: var(--panel); }
+.menu-list { position: absolute; top: calc(100% + 10px); left: 0; z-index: 6; width: 180px; background: var(--panel); padding: 6px; display: none; flex-direction: column; }
+.menu-tab:last-child .menu-list, .menu-tab:nth-last-child(2) .menu-list { left: auto; right: 0; }
+/* 하루 게이지: 어두운 칸 밤(0~6시·18~24시), 밝은 칸 낮. 흰 표시가 지금 시각 */
+.day-gauge { position: relative; width: 120px; height: 8px; background: linear-gradient(90deg, #22355a 0 25%, #e9c66a 25% 75%, #22355a 75% 100%); box-shadow: 0 0 0 2px var(--line-dim); }
+.day-marker { position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; background: #ffffff; box-shadow: 0 0 0 1px #0008; }
+.day-icon { width: 22px; height: 22px; image-rendering: pixelated; }
+.menu-list.open { display: flex; }
+.menu-list .btn { text-align: left; margin: 1px 0; --edge: transparent; box-shadow: none; background: transparent; }
+.menu-list .btn:hover:not(:disabled) { background: var(--panel-2); }
 
-#layout {
-  flex: 1; min-height: 0; display: grid; gap: 8px; padding: 8px;
-  grid-template-columns: 1fr 340px; grid-template-rows: 1fr 170px;
+/* 픽셀 창: 2점 테두리를 그림자로 네 변에만 그려서 모서리 한 칸이 비게(픽셀 그림의 둥근 모서리처럼) 만든다 */
+#sea, #panel, .aq-side, .aq-info, #feed, .fish-card, .modal, .toast, #fishinfo, .forecast, .prompt-window, .menu-list, .digest-fish, .life-card, .shop-card, .dex-card, .move-card, .treasure, .photo-card {
+  --edge: var(--line);
+  border-radius: 0;
+  box-shadow: 0 -2px 0 0 var(--edge), 0 2px 0 0 var(--edge), -2px 0 0 0 var(--edge), 2px 0 0 0 var(--edge);
 }
-#sea { grid-column: 1; grid-row: 1; min-height: 0; border-radius: 8px; overflow: hidden; }
-#side { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-#panel { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
-.forecast { background: #3a2a12; border: 1px solid #f2a33a; border-radius: 8px; padding: 7px 10px; color: #ffd9a0; }
-.forecast.active { background: #3d1716; border-color: #ff5a4e; color: #ffc2bc; }
-.forecast-title { font-weight: bold; margin-bottom: 2px; }
+.panel-title, .modal-head h2, .forecast-title, .digest-fish h4, .treasure-box h4, .digest-waiting h4, .digest-follow h4 { font-family: var(--pixel); font-weight: 700; }
+
+/* 구역 나눔: 위 줄 / 왼쪽 바다 화면 / 오른쪽 칸. 바다 화면 위엔 질문 말고는 아무것도 얹지 않는다(겹쳐 가리지 않게) */
+body { height: 100vh; overflow: hidden; }
+#layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 340px; gap: 14px; padding: 12px; }
+#sea { grid-column: 1; grid-row: 1; position: relative; min-height: 0; overflow: hidden; background: var(--ink-deep); margin: 2px; }
+#side { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+/* 내 물고기 창과 바다 일지가 오른쪽 칸을 반씩 나눈다(사용자 결정). 넘치면 각자 스크롤 */
+#panel { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px 12px; margin: 2px; background: var(--panel); }
+#panel .fish-card { background: transparent; box-shadow: none; padding: 0; margin: 0 0 12px; }
+#panel .fish-card.pending { box-shadow: none; }
+#panel .waiting-note { color: var(--sand); }
+.forecast { --edge: #c47a35; background: #33261a; padding: 8px 10px; color: #ffdcae; margin: 2px 2px 10px; }
+.forecast.active { --edge: var(--coral); background: #3a1d1a; color: #ffc9bf; }
+.forecast-title { font-size: 12px; margin-bottom: 4px; line-height: 1.5; }
 .digest-forecast { margin: 6px 0; }
 .news-row.forecastArrive { color: #ff9b8f; }
 .news-row.forecastPass { color: #a6f0c0; }
-#feed { grid-column: 1; grid-row: 2; overflow-y: auto; background: #0d2740; border-radius: 8px; padding: 6px 10px; }
+/* 바다 일지: 오른쪽 칸 맨 아래(내 물고기 창 밑). 접으면 제목 줄만 */
+#feed { flex: 1 1 0; min-height: 0; overflow-y: auto; background: var(--panel); padding: 8px 12px; margin: 2px; }
+#feed.collapsed { flex: 0 0 44px; min-height: 0; overflow: hidden; }
 
-.panel-title { margin: 4px 0 8px; font-size: 14px; color: #9fc3dd; }
-.muted { color: #8ba5bb; }
+.panel-title { margin: 4px 0 10px; font-size: 13px; color: var(--sand); }
+.muted { color: var(--muted); }
 .small { font-size: 12px; }
-.empty { color: #8ba5bb; }
+.empty { color: var(--muted); }
 
+/* 버튼: 픽셀 테두리 + 아래쪽 2점 그늘(누르면 한 칸 내려앉음) */
 .btn {
-  background: #1e4466; color: #e6eef5; border: 1px solid #2d5b84; border-radius: 6px;
+  --edge: var(--line);
+  background: var(--panel-2); color: var(--text); border: none; border-radius: 0; margin: 2px;
   padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px;
+  box-shadow: 0 -2px 0 0 var(--edge), 0 2px 0 0 var(--edge), -2px 0 0 0 var(--edge), 2px 0 0 0 var(--edge), inset 0 -3px 0 0 #0005;
 }
-.btn:hover:not(:disabled) { background: #275781; }
+.btn:hover:not(:disabled) { background: #22524f; }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 -2px 0 0 var(--edge), 0 2px 0 0 var(--edge), -2px 0 0 0 var(--edge), 2px 0 0 0 var(--edge); }
+.btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--sand); outline-offset: 4px; }
 .btn:disabled { opacity: 0.4; cursor: default; }
-.btn.primary { background: #1f7a5c; border-color: #2a9a75; }
-.btn.primary:hover:not(:disabled) { background: #26906c; }
-.btn.ghost { background: transparent; border-color: #36536e; color: #8ba5bb; }
+.btn.primary { --edge: var(--sand-edge); background: var(--sand); color: var(--sand-ink); font-weight: 700; }
+.btn.primary:hover:not(:disabled) { background: #f6d887; }
+.btn.ghost { --edge: var(--line-dim); background: transparent; color: var(--muted); }
+/* 위 막대의 버튼은 메뉴라 테두리 없이 조용히(주요 버튼「알 찾기」만 모래색으로 눈에 띄게) */
+#topbar .btn:not(.primary) { --edge: transparent; background: transparent; color: var(--muted); box-shadow: none; }
+#topbar .btn:not(.primary):hover:not(:disabled) { background: var(--panel); color: var(--text); }
 
-.fish-card { background: #0d2740; border: 1px solid #1e3d5c; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-.fish-card.pending { border-color: #f2d04b; box-shadow: 0 0 0 1px #f2d04b55; }
+.fish-card { background: var(--panel); padding: 10px 12px; margin: 2px 2px 14px; }
+.fish-card.pending { --edge: var(--sand); }
 .fish-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .fish-head.toggle { cursor: pointer; user-select: none; }
 .fish-head .fold-mark { margin-left: 4px; color: #8fb3d1; font-size: 12px; }
 .fold-summary.hungry { color: #f2a65a; }
-.swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid #ffffff55; }
-.badge { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #1e3d5c; color: #9fc3dd; }
-.badge.on { background: #1f7a5c; color: #fff; }
+.swatch { width: 10px; height: 10px; display: inline-block; box-shadow: 0 0 0 2px #0006; }
+.badge { margin-left: auto; font-family: var(--pixel); font-size: 11px; padding: 2px 6px; background: var(--line-dim); color: var(--muted); }
+.badge.on { background: var(--seaglass); color: #0b2a1d; }
 
 .bar-row { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 3px 0; }
-.bar-label { width: 42px; color: #8ba5bb; }
-.bar-num { width: 26px; text-align: right; color: #8ba5bb; font-variant-numeric: tabular-nums; }
-.bar { flex: 1; height: 7px; background: #1e3d5c; border-radius: 4px; overflow: hidden; }
-.bar .fill { height: 100%; }
-.bar.grow .fill { background: #5fd38a; }
-.bar.hunger .fill { background: #f08a5d; }
+.bar-label { width: 42px; color: var(--muted); }
+.bar-num { width: 26px; text-align: right; color: var(--muted); font-family: var(--pixel); font-size: 11px; }
+/* 막대는 픽셀 칸으로 끊어 보이게 */
+.bar { flex: 1; height: 8px; background: var(--line-dim); overflow: hidden; }
+.bar .fill { height: 100%; background-image: repeating-linear-gradient(90deg, transparent 0 5px, #0003 5px 6px); }
+.bar.grow .fill { background-color: var(--seaglass); }
+.bar.hunger .fill { background-color: #f2a061; }
 
 .goal-row, .action-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
 .chip {
-  background: transparent; color: #9fc3dd; border: 1px solid #2d5b84; border-radius: 12px;
-  padding: 2px 9px; font: inherit; font-size: 12px; cursor: pointer;
+  background: transparent; color: var(--muted); border: 2px solid var(--line-dim); border-radius: 0;
+  padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer;
 }
-.chip.on { background: #6fd3ff; color: #08213a; border-color: #6fd3ff; font-weight: bold; }
+.chip:hover { border-color: var(--line); color: var(--text); }
+.chip.on { background: var(--sand); color: var(--sand-ink); border-color: var(--sand); font-weight: 700; }
 .adult-choice { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
-.note { margin-top: 6px; font-size: 12px; color: #6fd3ff; }
-.dead-list { margin-top: 6px; color: #8ba5bb; }
+.note { margin-top: 6px; font-size: 12px; color: var(--seaglass); }
+.dead-list { margin-top: 6px; color: var(--muted); }
 .dead-list summary { cursor: pointer; margin-bottom: 4px; }
 
-.news-row { font-size: 12.5px; padding: 2px 0; border-bottom: 1px solid #13314d; }
-.news-row .time, .digest .time { color: #6f8aa1; font-variant-numeric: tabular-nums; }
+.news-row { font-size: 13px; line-height: 1.5; padding: 3px 0; border-bottom: 1px dashed var(--line-dim); }
+.news-row .past-name { color: var(--muted); font-weight: 400; } /* 떠난 예전 물고기 이름(지금 물고기 사건엔 이름 없음) */
+.news-row .time, .digest .time { color: var(--muted); font-family: var(--pixel); font-size: 11px; margin-right: 2px; }
 .news-row.eaten { color: #ff9b8f; }
 .news-row.adult, .news-row.laidEgg, .news-row.hatch { color: #a6f0c0; }
 .news-row.escaped { color: #f2d04b; }
 
 .modal-backdrop {
-  position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; z-index: 10;
+  position: fixed; inset: 0; background: #031012cc; display: flex; align-items: center; justify-content: center; z-index: 10;
 }
 .modal {
-  background: #0f2b46; border: 1px solid #2d5b84; border-radius: 10px; padding: 14px 18px;
+  background: var(--panel); padding: 14px 18px;
   width: min(720px, 92vw); max-height: 86vh; overflow-y: auto;
 }
-.modal-head { display: flex; justify-content: space-between; align-items: center; }
-.modal-head h2 { margin: 0; font-size: 18px; }
-.digest-fish { background: #0b2238; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
-.digest-fish.dead { border-left: 3px solid #ff7a6b; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.modal-head h2 { margin: 0; font-size: 18px; color: var(--sand); }
+.digest-fish { background: var(--ink); padding: 8px 12px; margin: 12px 2px; }
+.digest-fish.dead { --edge: var(--coral); }
 .digest-fish h4 { margin: 0 0 4px; }
 .digest-fish ul { margin: 0 0 4px; padding-left: 18px; }
 .digest-fish li { margin: 2px 0; }
 
 .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.dex-card { background: #0b2238; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 3px; }
+.dex-card { background: var(--ink); padding: 8px; margin: 2px; display: flex; flex-direction: column; gap: 3px; }
 .dex-card.unknown { opacity: 0.55; }
-.dex-swatch { height: 26px; border-radius: 6px; }
+.dex-swatch { height: 26px; }
 .badges { display: flex; gap: 4px; margin-top: 2px; }
 .badges .badge { margin-left: 0; }
 .aquarium-host { border-radius: 8px; overflow: hidden; }
@@ -110,25 +176,25 @@ body {
   display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; pointer-events: none;
 }
 .toast {
-  background: #13314d; border: 1px solid #2d5b84; padding: 8px 14px; border-radius: 8px; z-index: 20;
+  background: var(--panel-2); padding: 8px 14px; z-index: 20;
   transition: opacity 0.4s;
 }
 .toast.out { opacity: 0; }
 
 /* 라이벌·갈림길·일생 카드 */
-.rival-line { margin-top: 6px; font-size: 12px; color: #ff9b8f; }
-.crossroad { margin-top: 8px; padding: 8px; border-radius: 6px; background: #1a3350; border: 1px solid #6fd3ff55; }
+.rival-line { margin-top: 6px; font-size: 12px; color: var(--coral); }
+.crossroad { margin-top: 8px; padding: 8px; background: var(--ink); border-left: 2px solid var(--sand); }
 .link-row {
   display: block; width: 100%; text-align: left; background: none; border: none; padding: 3px 0;
   color: #8ba5bb; font: inherit; font-size: 12px; cursor: pointer;
 }
 .link-row:hover { color: #e6eef5; text-decoration: underline; }
-.life-card { background: #0b2238; border-radius: 8px; padding: 10px 12px; margin: 8px 0; border-left: 3px solid #6fd3ff; }
-.life-card.eaten { border-left-color: #ff7a6b; }
+.life-card { background: var(--ink); padding: 10px 12px; margin: 12px 2px; }
+.life-card.eaten { --edge: var(--coral); }
 .life-head { display: flex; align-items: center; gap: 6px; }
 .life-ending { margin: 6px 0 4px; }
 .life-facts { margin: 0; padding-left: 18px; color: #9fc3dd; font-size: 12.5px; }
-.digest-waiting { background: #1a3350; border-radius: 8px; padding: 8px 12px; margin-top: 10px; }
+.digest-waiting { background: var(--ink); border-left: 2px solid var(--sand); padding: 8px 12px; margin-top: 10px; }
 .digest-waiting h4 { margin: 0 0 4px; }
 .news-row.rival { color: #ff9b8f; }
 .news-row.crossroad { color: #6fd3ff; }
@@ -136,38 +202,64 @@ body {
 /* 어항(픽셀)·이사 창 */
 #sea canvas { image-rendering: pixelated; }
 .move-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.move-card { background: #0b2238; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
-.move-card.here { border: 1px solid #6fd3ff; }
+.move-card { background: var(--ink); padding: 8px 10px; margin: 2px; display: flex; flex-direction: column; gap: 3px; }
+.move-card.here { --edge: var(--sand); }
 .move-card .btn { margin-top: 4px; }
 .blocked { color: #ff9b8f; margin-top: 4px; }
 .news-row.moved { color: #6fd3ff; }
 
 /* 사진·앨범·무리·구경·상점 */
 #sea { position: relative; }
-/* 물고기 정보 창: PC는 오른쪽에서 밀려 나온다(폰은 맨 아래 @media에서 아래에서 올라오게) */
-#fishinfo {
-  position: fixed; top: 64px; right: 0; z-index: 12; width: 300px; max-height: calc(100vh - 80px); overflow-y: auto;
-  background: #0b2238f2; border: 1px solid #2d5b84; border-right: none; border-radius: 10px 0 0 10px; padding: 10px 12px;
-  transform: translateX(105%); transition: transform 0.2s ease-out; visibility: hidden;
-}
-#fishinfo.open { transform: translateX(0); visibility: visible; }
-#fishinfo .info-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-#fishinfo .info-head .btn { margin-left: 4px; padding: 0 8px; }
-#fishinfo .info-body { display: flex; flex-direction: column; gap: 5px; }
-#fishinfo .info-body > .btn { align-self: flex-start; margin-top: 4px; }
+/* 물고기 정보 창: 바다 화면(#sea) 안 오른쪽 위에 고정된 작은 창(물고기를 따라다니지 않아 읽기 쉬움). 바다 화면 안이라 전체화면에서도 보인다 */
+/* 다른 유저 물고기 정보 칸: 오른쪽 칸의 내 물고기 창 자리(보는 동안 내 물고기 창은 숨김) */
+#fishinfo { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px 12px; margin: 2px; background: var(--panel); display: flex; flex-direction: column; }
+#fishinfo[hidden] { display: none; }
+/* 내용이 길면 본문만 스크롤된다 */
+:is(#fishinfo, .aq-info) .info-body { min-height: 0; overflow-y: auto; }
+/* 창이 열리면 ⛶ 버튼을 창 왼쪽으로 비켜 둔다(창의 ✕와 겹치지 않게) */
+:is(#fishinfo, .aq-info) .info-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+:is(#fishinfo, .aq-info) .info-title { margin: 0; font-family: var(--pixel); font-weight: 700; font-size: 16px; line-height: 1.3; flex: 1; color: var(--sand); }
+:is(#fishinfo, .aq-info) .info-head .btn { padding: 0 8px; }
+:is(#fishinfo, .aq-info) .info-body { display: flex; flex-direction: column; gap: 4px; }
+/* 「항목: 값」 줄: 항목은 왼쪽에 고정 폭, 값은 오른쪽에 */
+.info-row { display: grid; grid-template-columns: 4.2em 1fr; gap: 6px; font-size: 13px; line-height: 1.45; }
+.info-key { color: var(--muted); }
+.fish-card .info-row, .dex-card .info-row { font-size: 12px; }
+:is(#fishinfo, .aq-info) .info-rows { display: flex; flex-direction: column; gap: 4px; }
+:is(#fishinfo, .aq-info) .info-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+/* 가운데 선택 창(갈림길·알 낳은 뒤 선택·이름 짓기): 대답하기 전엔 닫히지 않는다. 뒤 바다는 흐리게 덮인 채 계속 움직인다 */
+/* 수조 무대: 아쿠아리움을 볼 때 바다 칸을 덮는 수조(구석에 「바다로 돌아가기」), 수조 물고기 정보 창은 바다 정보 창과 같은 모양 */
+.aq-stage { position: absolute; inset: 0; z-index: 8; background: var(--ink-deep); }
+.aq-canvas { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.aq-canvas canvas { display: block; image-rendering: pixelated; }
+.aq-back { position: absolute; top: 10px; left: 10px; z-index: 2; }
+.aq-info { position: absolute; z-index: 3; top: 10px; right: 10px; width: 240px; max-height: calc(100% - 20px); background: #0e2a2cf2; padding: 8px 10px; display: none; flex-direction: column; }
+.aq-info.open { display: flex; }
+/* 오른쪽 칸: 수조를 보는 동안 내 물고기 창 자리에 수조 정보 */
+.aq-side { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px 12px; margin: 2px; background: var(--panel); }
+.aq-side .aquarium-host { display: none; }
+/* 선택 질문: 바다 칸과 같은 격자 칸의 맨 위 가운데에 뜬다(바다의 나머지는 그대로 보임, 어둡게 덮지 않음) */
+#prompt { grid-column: 1; grid-row: 1; align-self: start; justify-self: center; z-index: 5; width: min(520px, 92%); margin-top: 14px; display: none; }
+#prompt.open { display: block; }
+.prompt-window { --edge: var(--sand); background: #133638f2; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.prompt-title { margin: 0; font-family: var(--pixel); font-weight: 700; font-size: 16px; line-height: 1.5; color: var(--sand); }
+.prompt-text { margin: 0; line-height: 1.6; }
+.prompt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.prompt-actions .btn { text-align: left; padding: 8px 12px; }
+.prompt-name { display: flex; gap: 8px; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 10px; margin: 6px 0; }
-.photo-card { background: #081a2c; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
-.photo-card.eaten { outline: 1px solid #ff7a6b88; }
-canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-radius: 4px; align-self: center; }
+.photo-card { background: var(--ink); padding: 6px; margin: 2px; display: flex; flex-direction: column; gap: 4px; }
+.photo-card.eaten { --edge: var(--coral); }
+canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; align-self: center; }
 .photo-cap { font-size: 12.5px; line-height: 1.4; }
 .small-btn { font-size: 12px; padding: 3px 8px; align-self: flex-start; }
-.digest-news { background: #1a3350; border-radius: 8px; padding: 8px 12px; margin: 6px 0; display: flex; flex-direction: column; gap: 2px; }
+.digest-news { background: var(--ink); border-left: 2px solid var(--seaglass); padding: 8px 12px; margin: 6px 0; display: flex; flex-direction: column; gap: 2px; }
 .relation-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-top: 4px; color: #c8d8e6; }
 .visit-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .aquarium-host canvas { image-rendering: pixelated; max-width: 100%; }
 .notice { background: #3a2a12; border: 1px solid #f2a33a; color: #ffd9a0; border-radius: 8px; padding: 6px 10px; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-.shop-card { background: #0b2238; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.shop-card { background: var(--ink); padding: 10px; margin: 2px; display: flex; flex-direction: column; gap: 4px; }
 .shop-card .btn { margin-top: auto; }
 .tag-swatch { font-weight: bold; font-size: 15px; background: #1b78a8; border-radius: 6px; padding: 2px 8px; align-self: flex-start; }
 .tag-picker { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
@@ -176,12 +268,12 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 .aquarium-host { text-align: center; }
 
 /* 구경거리 예보(반가운 소식) */
-.forecast.good { background: #10332a; border-color: #4fd6a4; color: #c8f7e2; }
-.forecast.good.active { background: #0f3d3a; border-color: #7df9ff; color: #d8fbff; }
+.forecast.good { --edge: #4fae84; background: #143529; color: #ccf3dd; }
+.forecast.good.active { --edge: var(--seaglass); background: #17402f; color: #e0fbea; }
 .news-row.spectacle, .news-row.buddyJoin, .news-row.trait { color: #a6f0c0; }
 .news-row.buddyLeft, .news-row.aftermath { color: #c8b8e8; }
 /* 요약 창 맨 위 내레이션 한 줄 */
-.narration { font-size: 15px; font-style: italic; color: #d8e6f2; border-left: 3px solid #6fd3ff; padding: 4px 0 4px 10px; margin: 0 0 8px; }
+.narration { font-size: 15px; line-height: 1.6; color: var(--text); border-left: 2px solid var(--sand); padding: 4px 0 4px 10px; margin: 0 0 8px; }
 /* 내 물고기 카드: 대물림·버릇·단짝 줄 */
 .lineage-line, .trait-line, .buddy-line { margin-top: 5px; font-size: 12px; }
 .lineage-line { color: #c8d8e6; }
@@ -196,13 +288,13 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 .frame canvas.photo { width: 160px; height: 90px; display: block; border-radius: 0; }
 /* 친구 창 */
 .friend-add { display: flex; gap: 8px; margin: 8px 0; }
-.text-input { flex: 1; background: #0b2238; color: #e6eef5; border: 1px solid #2d5b84; border-radius: 6px; padding: 5px 8px; font: inherit; }
+.text-input { flex: 1; background: var(--ink); color: var(--text); border: 2px solid var(--line); border-radius: 0; padding: 5px 8px; font: inherit; }
 .life-head .btn { margin-left: auto; }
 
 /* 폰(좁거나 낮은 화면): 어항 → 내 물고기 → 바다 소식 차례로 쌓고, 페이지 전체가 스크롤되게 한다 */
 /* 덧붙인 기능(src/features.ts) */
-.feed-tabs { display: flex; gap: 6px; margin: 2px 0 8px; }
-.info-traits { font-size: 12px; color: #ffe27a; }
+.feed-tabs { display: flex; gap: 6px; margin: 2px 0 8px; align-items: center; }
+.feed-tabs .fold { margin-left: auto; }
 #fishinfo .btn.on { background: #1f5a7a; border-color: #9fe7ff; color: #e6f8ff; }
 .affection-line { margin-top: 5px; font-size: 12px; color: #ff9ab0; }
 .lesson-box { margin-top: 6px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
@@ -220,7 +312,7 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 .digest-greet { color: #ffc2d4; }
 .treasure-box h4 { margin: 10px 0 4px; color: #9fc3dd; }
 .treasure-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
-.treasure { background: #0f2a44; border-radius: 8px; padding: 6px; text-align: center; font-size: 12px; }
+.treasure { background: var(--ink); padding: 6px; margin: 2px; text-align: center; font-size: 12px; }
 .treasure .icon { font-size: 22px; }
 .treasure.unknown { opacity: 0.5; }
 .guestbook { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -229,7 +321,7 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 
 /* 전체화면 ⛶ 버튼: 어항 오른쪽 위 구석 */
 .aquarium-host { position: relative; }
-.fullscreen-btn { position: absolute; top: 6px; right: 6px; z-index: 3; padding: 2px 8px; font-size: 16px; line-height: 1.2; opacity: 0.75; }
+.fullscreen-btn { position: absolute; top: 8px; right: 8px; z-index: 3; padding: 2px 8px; font-size: 16px; line-height: 1.2; opacity: 0.8; }
 .fullscreen-btn:hover { opacity: 1; }
 /* 전체화면: 어항이 화면 전체를 덮는다(창보다 위, 알림 토스트보다 아래) */
 #sea.fullscreen, .aquarium-host.fullscreen {
@@ -240,28 +332,29 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; border-r
 .aquarium-host.fullscreen canvas { display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; image-rendering: pixelated; }
 
 @media (max-width: 760px), (max-height: 520px) {
+  /* 폰(좁거나 낮은 화면): 위 줄 → (질문) → 바다 화면 → 예보·내 물고기 → 바다 일지 차례로 쌓고 페이지가 스크롤된다 */
   html, body { height: auto; min-height: 100%; }
-  /* 위 막대: 제목 줄과 버튼 줄로 나누고, 버튼은 한 줄에 두고 옆으로 밀어서 본다 */
-  #topbar { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 8px; }
-  .bar-right { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
-  .bar-right .btn { flex: 0 0 auto; }
+  body { overflow: auto; }
+  #topbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+  #topbar, .bar-left, .bar-right { min-width: 0; max-width: 100%; }
+  .bar-left { flex-wrap: wrap; row-gap: 2px; gap: 10px; }
+  .menu-list { width: min(240px, 90vw); }
   .btn { min-height: 34px; } /* 손가락으로 누를 만한 크기 */
-  #layout { display: block; flex: none; padding: 6px; }
-  #layout > * + * { margin-top: 8px; }
-  /* 어항은 가로 가득, 16:9로. 화면이 낮으면 절반까지만 차지한다 */
-  #sea { aspect-ratio: 16 / 9; max-height: 50vh; }
-  /* 물고기 칸은 제 높이대로 두고, 스크롤은 페이지가 맡는다 */
-  #panel { flex: none; overflow-y: visible; padding-right: 0; }
-  #feed { max-height: 220px; }
+  #layout { display: flex; flex-direction: column; gap: 10px; padding: 6px; }
+  /* 질문은 바다 바로 위에 끼워 넣는다(작은 바다 화면을 가리지 않게) */
+  #prompt { order: 0; width: auto; margin: 2px; }
+  #sea { order: 1; aspect-ratio: 16 / 9; max-height: 50vh; }
+  #side { order: 2; gap: 8px; }
+  #panel { flex: none; overflow-y: visible; }
+  #feed { flex: none; max-height: 240px; }
+  #feed.collapsed { height: 44px; }
   .move-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .modal { width: 96vw; padding: 12px 14px; }
-  /* 정보 창: 폰에선 아래에서 올라온다(오른쪽에서 나오면 세로로 쌓인 바다 화면을 다 가림) */
-  /* 페이지가 옆으로 넘치면 bottom:0은 화면 밖이 되므로, 보이는 화면 높이(dvh)의 아래 끝에 붙여 위로 밀어 올린다 */
-  #fishinfo {
-    top: 100vh; top: 100dvh; bottom: auto; left: 0; right: auto; width: 100vw; max-height: 60dvh; border-right: 1px solid #2d5b84;
-    border-radius: 12px 12px 0 0; transform: translateY(0);
-  }
-  #fishinfo.open { transform: translateY(-100%); }
-  /* 전체화면 어항은 보이는 화면 크기에 맞춘다. 페이지가 옆으로 넘치면 inset:0만으론 화면 밖까지 덮어 ⛶가 안 보인다. dvh = 주소줄을 뺀 높이 */
-  #sea.fullscreen, .aquarium-host.fullscreen { right: auto; bottom: auto; width: 100vw; height: 100vh; height: 100dvh; }
+  /* 정보 창: 바다 화면이 작아서 창을 좁히고 글자를 줄인다 */
+  #fishinfo { flex: none; }
+  .aq-info { top: 4px; right: 4px; width: 190px; max-height: calc(100% - 8px); padding: 5px 7px; font-size: 11.5px; }
+  .aq-back { top: 4px; left: 4px; min-height: 30px; padding: 3px 8px; }
+  .aq-side { flex: none; overflow-y: visible; }
+  /* 전체화면 바다는 보이는 화면 크기에 맞춘다. dvh = 주소줄을 뺀 높이 */
+  #sea.fullscreen, .aquarium-host.fullscreen { right: auto; bottom: auto; width: 100vw; height: 100vh; height: 100dvh; margin: 0; }
 }

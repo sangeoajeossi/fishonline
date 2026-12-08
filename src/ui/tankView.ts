@@ -7,14 +7,14 @@ import { isThreat, noticedForecasts } from '../sim/forecasts';
 import { isRival } from '../sim/rivals';
 import { schoolOf } from '../sim/schools';
 import { getSpecies } from '../sim/species';
-import type { Fish, ForecastKindId, World } from '../sim/types';
+import type { Fish, Forecast, ForecastKindId, World } from '../sim/types';
 import { getZone, isNightAt } from '../sim/zones';
 import { FishSprite, type Emote, type Rect } from './fishSprite';
 import { eggTexture, fishFrames, swimsLow, type Outline } from './pixel/fishArt';
 import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 import { whaleTexture } from './pixel/whaleArt';
 import { SchoolAnchor } from './schoolAnchor';
-import { SPECTACLE } from './text';
+import { SPECTACLE, formatCountdown } from './text';
 
 /** 머리 위에 띄울 이름과 색 */
 export interface FishLabel {
@@ -31,6 +31,8 @@ interface Tracked {
 
 /** 거품·바다눈 수 */
 const PARTICLES = 26;
+/** 구경거리 연출 알갱이 수 */
+const SPECTACLE_MOTES = 90;
 /** 어항 가장자리 여백 */
 const EDGE = 12;
 /** 친구의 물고기 머리 위 이름 색 */
@@ -96,7 +98,15 @@ export class TankView {
   private eggs: { sprite: Sprite; label: Text; baseY: number }[] = [];
   private readonly fishLayer = new Container();
   private readonly particles = new Graphics();
+  /** 구경거리 연출(대번식의 연두 안개·플랑크톤 알갱이, 야광 바다의 빛점) */
+  private readonly spectacleFx = new Graphics();
+  /** 구경거리 연출용 떠다니는 알갱이 */
+  private readonly motes: { x: number; y: number; v: number; p: number }[] = [];
   private readonly night = new Graphics();
+  /** 그림(320×180) 밖으로 남는 위·아래를 물빛·모래로 이어 칠하는 층(검은 빈 곳 대신) */
+  private readonly extension = new Graphics();
+  /** 지금 화면에 보이는 영역(그림 좌표): 그림보다 넓으면 음수·TANK 밖까지 */
+  private view = { x: 0, y: 0, w: TANK_W, h: TANK_H };
   private readonly border = new Graphics();
   /** 픽셀 배율과 따로 그리는 선명한 글자 */
   private readonly overlay = new Container();
@@ -104,6 +114,14 @@ export class TankView {
   private readonly tracked = new Map<number, Tracked>();
   /** 바다에서 빠져 사라지는 중인 물고기 그림(잡아먹힘·떠남). 다 사라지면 지운다 */
   private leaving: FishSprite[] = [];
+  /** 정보 창으로 고른 물고기 id(없으면 -1)와, 그 물고기 머리 위에 뜨는 ▼ 표시 */
+  private selectedId = -1;
+  private readonly selectMark = new Text({ text: '▼', style: { fontSize: 14, fill: 0xffe27a, fontWeight: 'bold', stroke: { color: 0x081a2c, width: 3 } } });
+  /** 바다 시각까지 남은 현실 시간(ms)을 알려 주는 곳(main이 GameSession.msUntilTick으로 넣어 줌). 예보 타이머용 */
+  private msUntil: (tick: number) => number = () => 0;
+  /** 바다 화면 위 예보 글자가 가리키는 예보(타이머를 1초마다 새로 씀). 없으면 null */
+  private notice: Forecast | null = null;
+  private noticeAt = 0;
   /** 사냥 연출을 이미 한 바다 시각(클릭으로 다시 그릴 때 같은 사냥을 또 보여 주지 않게) */
   private huntTick = -1;
   /** 종 id → 그 종 무리의 중심점 */
@@ -176,6 +194,26 @@ export class TankView {
     const reach = other && !away ? Math.max(4, Math.hypot(other.x - me.x, other.y - me.y) - other.width / 2) : DASH_REACH;
     return me.dash(me.x + dirX * reach, me.y + dirY * reach);
   }
+  /** 예보 타이머에 쓸 「바다 시각까지 남은 현실 시간」 계산을 넣어 준다 */
+  setClock(msUntil: (tick: number) => number): void { this.msUntil = msUntil; }
+
+  /** 정보 창으로 고른 물고기를 머리 위 ▼로 표시한다. null이면 표시를 지운다 */
+  select(fishId: number | null): void {
+    this.selectedId = fishId ?? -1;
+    this.updateSelectMark();
+    // 예보 타이머는 1초마다만 새로 쓴다(글자 다시 그리기를 줄임)
+    if (this.notice && performance.now() - this.noticeAt >= 1000) {
+      this.noticeAt = performance.now();
+      this.updateNoticeText();
+    }
+  }
+
+  /** 고른 물고기 머리 위에서 ▼가 살짝 위아래로 흔들리며 따라간다(그 물고기가 없으면 숨김) */
+  private updateSelectMark(): void {
+    const head = this.selectedId >= 0 ? this.fishHeadOnScreen(this.selectedId) : null;
+    this.selectMark.visible = head !== null;
+    if (head) this.selectMark.position.set(head[0], head[1] - 16 - Math.round((Math.sin(this.time * 5) + 1) * 2));
+  }
   /** 점 좌표 → 화면 좌표 */
   pointOnScreen(x: number, y: number): [number, number] { return this.toScreen(x, y); }
 
@@ -186,8 +224,10 @@ export class TankView {
 
     this.whale.anchor.set(0.5);
     this.whale.visible = false;
-    this.tank.addChild(this.background, this.rays, this.sway, this.whale, this.eggLayer, this.fishLayer, this.particles, this.night, this.border);
-    this.overlay.addChild(this.warningText);
+    this.tank.addChild(this.extension, this.background, this.rays, this.sway, this.whale, this.eggLayer, this.fishLayer, this.particles, this.spectacleFx, this.night, this.border);
+    this.selectMark.anchor.set(0.5, 1);
+    this.selectMark.visible = false;
+    this.overlay.addChild(this.warningText, this.selectMark);
     this.app.stage.addChild(this.tank, this.overlay);
     for (let i = 0; i < PARTICLES; i++) this.drops.push({ x: Math.random() * TANK_W, y: Math.random() * TANK_H, v: 4 + Math.random() * 8 });
 
@@ -198,11 +238,37 @@ export class TankView {
   }
 
   /** 화면에 꽉 차는 가장 큰 정수 배율로 키우고 가운데 놓는다 */
+  /**
+   * 바다 그림을 칸에 꽉 맞춰 키운다(정수 배율만 쓰면 칸이 조금만 모자라도 한 단계 작아져 검은 빈 곳이 컸음 — 사용자 지적).
+   * 그래도 칸이 그림보다 길면 그림을 칸 아래(모래 바닥)에 붙이고, 남는 위쪽은 물빛으로 이어 칠한다(물기둥이 더 높아 보이게. 위쪽 질문 창도 물고기를 덜 가림)
+   */
   private layout(): void {
     const { width, height } = this.app.screen;
-    this.scale = Math.max(1, Math.floor(Math.min(width / TANK_W, height / TANK_H)));
+    this.scale = Math.max(1, Math.min(width / TANK_W, height / TANK_H));
     this.tank.scale.set(this.scale);
-    this.tank.position.set(Math.round((width - TANK_W * this.scale) / 2), Math.round((height - TANK_H * this.scale) / 2));
+    this.tank.position.set(Math.round((width - TANK_W * this.scale) / 2), Math.round(height - TANK_H * this.scale));
+    const w = width / this.scale, h = height / this.scale;
+    this.view = { x: -(w - TANK_W) / 2, y: -(h - TANK_H), w, h };
+    this.stretchOpenArea();
+    this.drawExtension();
+  }
+
+  /** 어디서나 헤엄치는 종의 영역을 위로 이어 칠한 물까지 넓힌다(바닥 쪽 끝은 그대로). 물고기·무리 중심이 같은 영역 객체를 보므로 값만 바꾼다 */
+  private stretchOpenArea(): void {
+    const bottom = FLOOR_Y - 20;
+    this.openArea.y = Math.round(this.view.y) + 16;
+    this.openArea.h = bottom - this.openArea.y;
+  }
+
+  /** 그림 밖 위쪽을 물 맨 위 색으로 칠한다(구역이 바뀌거나 크기가 바뀔 때) */
+  private drawExtension(): void {
+    const g = this.extension;
+    g.clear();
+    if (this.zoneId < 0) return;
+    const art = tankArt(this.zoneId);
+    const v = this.view;
+    if (v.y < 0) g.rect(v.x, v.y, v.w, -v.y + 1).fill(art.waterTop);
+    // 옆으로 넓은 화면에서 좌우가 남는 건 그대로 둔다(억지로 칠하면 모래·물 무늬가 끊겨 더 어색함)
   }
 
   /** 바다 데이터에 맞춘다: 구역이 바뀌면 배경을 갈고, 물고기를 만들고·그림을 바꾸고·지운다. 내 물고기와 친구의 물고기엔 머리 위 이름을 단다. tagColor = 내 물고기 이름 색 */
@@ -254,8 +320,9 @@ export class TankView {
   private labelOf(fish: Fish, tagColor: number): FishLabel | null {
     if (fish.owner === 'player') {
       // 선택지가 떴다는 걸 어항에서 바로 알게 머리 위에 ❓
-      const waiting = !!fish.pendingChoice || !!fish.eggPending;
-      return waiting ? { text: `❓ ${fish.name}`, color: CHOICE_TAG_COLOR } : { text: fish.name, color: tagColor };
+      const waiting = !!fish.pendingChoice || !!fish.eggPending || !!fish.unnamed;
+      const name = fish.unnamed ? '이름을 지어 주세요' : fish.name;
+      return waiting ? { text: `❓ ${name}`, color: CHOICE_TAG_COLOR } : { text: name, color: tagColor };
     }
     for (const provider of this.labelProviders) {
       const label = provider(fish);
@@ -343,7 +410,9 @@ export class TankView {
     const w = TANK_W - x - EDGE - art.wallRight;
     this.openArea = { x, y: 16, w, h: FLOOR_Y - 36 };
     this.lowArea = { x, y: FLOOR_Y - 46, w, h: 38 };
+    this.stretchOpenArea(); // 위로 이어 칠한 물까지 헤엄치게
     this.background.texture = art.background;
+    this.drawExtension(); // 새 구역의 물빛·모래로 위아래를 다시 칠한다
     this.sway.visible = art.sway !== null;
     if (art.sway) this.sway.texture = art.sway[0];
     for (const tr of this.tracked.values()) {
@@ -369,7 +438,7 @@ export class TankView {
       const baseY = FLOOR_Y + 1; // 모래에 묻히지 않고 바닥 위에 얹히게
       sprite.position.set(30 + ((fish.id * 53) % (TANK_W - 60)), baseY);
       this.eggLayer.addChild(sprite);
-      const label = new Text({ text: `🥚 ${fish.name}`, style: { fontSize: 11, fill: tagColor, fontWeight: 'bold' } });
+      const label = new Text({ text: '🥚 내 알', style: { fontSize: 11, fill: tagColor, fontWeight: 'bold' } });
       label.anchor.set(0.5, 1);
       this.overlay.addChildAt(label, 0);
       this.eggs.push({ sprite, label, baseY });
@@ -389,7 +458,7 @@ export class TankView {
     const deep = tankArt(world.zoneId).particles === 'snow';
     this.night.clear();
     const dark = (isNightAt(world.tick) ? 0.38 : 0) + (deep ? 0.1 : 0);
-    if (dark > 0) this.night.rect(0, 0, TANK_W, TANK_H).fill({ color: 0x000614, alpha: dark });
+    if (dark > 0) this.night.rect(this.view.x, this.view.y, this.view.w, this.view.h).fill({ color: 0x000614, alpha: dark }); // 이어 칠한 곳까지 어둡게
 
     // 이 구역에서 지금 벌어지는 구경거리: 고래상어는 손님으로, 대번식·야광은 물속 점 색으로 보인다
     const show = world.forecasts.find((x) => !isThreat(x) && x.arrived && x.zoneId === world.zoneId);
@@ -399,24 +468,41 @@ export class TankView {
 
     this.border.clear();
     this.warningText.text = '';
+    this.notice = null;
     // 포식자 예보가 있으면 그걸 먼저(위험이 더 급함), 없으면 구경거리 예보를 알린다
     const notices = noticedForecasts(world); // 시작 6시간 전부터만 테두리·문구로 알린다
     const threat = notices.find(isThreat);
     if (threat) {
       const active = world.tick >= threat.startTick;
       const color = active ? 0xff4a3d : 0xf2a33a;
-      this.border.rect(1, 1, TANK_W - 2, TANK_H - 2).stroke({ width: 2, color, alpha: 0.9 });
-      const name = getSpecies(threat.speciesId).name;
-      this.warningText.text = active ? `🚨 ${name} 무리 출몰 중 (${threat.endTick - world.tick}시간)` : `⚠ ${threat.startTick - world.tick}시간 뒤 ${name} 무리`;
+      this.border.rect(this.view.x + 1, this.view.y + 1, this.view.w - 2, this.view.h - 2).stroke({ width: 2, color, alpha: 0.9 });
       this.warningText.style.fill = color;
+      this.notice = threat;
+      this.updateNoticeText();
       return;
     }
     const good = notices[0];
     if (!good) return;
-    const where = good.zoneId === world.zoneId ? '' : `${getZone(good.zoneId).name}에 `;
-    const name = SPECTACLE[good.kind].name;
-    this.warningText.text = world.tick >= good.startTick ? `🌟 ${where}${name} (${good.endTick - world.tick}시간 남음)` : `✨ ${good.startTick - world.tick}시간 뒤 ${where}${name}`;
     this.warningText.style.fill = SPECTACLE_COLOR;
+    this.notice = good;
+    this.updateNoticeText();
+  }
+
+  /** 바다 화면 위 예보 글자: 시작·끝까지 남은 현실 시간을 타이머로(1초마다 새로 씀) */
+  private updateNoticeText(): void {
+    const f = this.notice;
+    const world = this.lastWorld;
+    if (!f || !world) return;
+    const tick = world.tick;
+    const timer = formatCountdown(this.msUntil(tick < f.startTick ? f.startTick : f.endTick));
+    if (isThreat(f)) {
+      const name = getSpecies(f.speciesId).name;
+      this.warningText.text = tick >= f.startTick ? `${name} 무리가 있어요 (${timer} 뒤 떠나요)` : `${name} 무리가 와요 (${timer} 뒤)`;
+      return;
+    }
+    const where = f.zoneId === world.zoneId ? '' : `${getZone(f.zoneId).name}에 `;
+    const name = SPECTACLE[f.kind].name;
+    this.warningText.text = tick >= f.startTick ? `${where}${name} (${timer} 남음)` : `${where}곧 ${name} (${timer} 뒤 시작)`;
   }
 
   /** 매 프레임: 물고기 헤엄, 이름 위치, 고래상어, 거품, 빛줄기, 해초 흔들림, 이름표 */
@@ -434,6 +520,7 @@ export class TankView {
       return !sprite.gone;
     });
     this.updateEggs();
+    this.updateSelectMark();
     if (this.whale.visible) this.moveWhale();
     const [wx, wy] = this.toScreen(TANK_W - 4, 4);
     this.warningText.anchor.set(1, 0);
@@ -442,6 +529,7 @@ export class TankView {
     const art = this.zoneId >= 0 ? tankArt(this.zoneId) : null;
     if (art?.sway) this.sway.texture = art.sway[Math.floor(this.time * 1.5) % 2];
     this.drawParticles(dt, art?.particles ?? 'bubbles');
+    this.drawSpectacle(dt);
     this.drawRays(art?.lightRays ?? false);
     for (const l of this.frameListeners) l(dt);
   }
@@ -454,6 +542,40 @@ export class TankView {
   }
 
   /** 얕은 바다는 올라가는 거품, 깊은 바다는 천천히 내려오는 바다눈. 대번식·야광 중엔 점이 그 색으로 빛난다 */
+  /**
+   * 진행 중인 구경거리를 눈에 띄게: 대번식은 물 전체에 옅은 연두 안개가 일렁이고 2점 크기 플랑크톤 알갱이가 많이 떠다닌다.
+   * 야광 바다는 청록 빛점이 깜빡이고, 헤엄치는 물고기 둘레가 반짝인다(전엔 1점 거품 색만 바뀌어 티가 안 났음 — 사용자 지적)
+   */
+  private drawSpectacle(dt: number): void {
+    const g = this.spectacleFx;
+    g.clear();
+    const kind = this.spectacle;
+    if (kind !== 'bloom' && kind !== 'glow') return;
+    if (this.motes.length === 0) {
+      for (let i = 0; i < SPECTACLE_MOTES; i++) this.motes.push({ x: Math.random() * TANK_W, y: Math.random() * FLOOR_Y, v: 2 + Math.random() * 4, p: Math.random() * 6 });
+    }
+    if (kind === 'bloom') {
+      g.rect(0, 0, TANK_W, FLOOR_Y).fill({ color: 0x9be37a, alpha: 0.12 + Math.sin(this.time * 0.8) * 0.03 });
+      for (const m of this.motes) {
+        m.x += Math.sin(this.time * 0.7 + m.p) * dt * 3;
+        m.y += m.v * 0.3 * dt;
+        if (m.y > FLOOR_Y) { m.y = 0; m.x = Math.random() * TANK_W; }
+        g.rect(Math.round(m.x), Math.round(m.y), 2, 2).fill({ color: m.p > 3 ? 0xd8ff9a : 0x8fe36a, alpha: 0.75 });
+      }
+      return;
+    }
+    for (const m of this.motes) {
+      const a = Math.max(0, Math.sin(this.time * 2 + m.p * 3));
+      g.rect(Math.round(m.x), Math.round(m.y), 1, 1).fill({ color: 0x7df9ff, alpha: a });
+    }
+    for (const tr of this.tracked.values()) {
+      for (let i = 0; i < 3; i++) {
+        const a = Math.max(0, Math.sin(this.time * 4 + i * 2 + tr.sprite.x * 0.1));
+        g.rect(tr.sprite.x + Math.round(Math.sin(i * 2.1 + this.time) * tr.sprite.width * 0.6), tr.sprite.y + Math.round(Math.cos(i * 1.7 + this.time) * 4), 1, 1).fill({ color: 0xbffcff, alpha: a });
+      }
+    }
+  }
+
   private drawParticles(dt: number, kind: 'bubbles' | 'snow'): void {
     const g = this.particles;
     g.clear();

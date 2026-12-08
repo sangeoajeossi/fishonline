@@ -8,6 +8,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   return node;
 }
 
+/** 어떤 창이든 닫힐 때마다 알릴 곳(창이 열린 동안 미뤄 둔 선택 질문을 다시 띄우려고) */
+const modalCloseListeners: (() => void)[] = [];
+export function onModalClose(listener: () => void): void {
+  modalCloseListeners.push(listener);
+}
+
 /** 제목과 내용으로 창을 띄운다. 닫기 버튼·바깥 클릭으로 닫히고, 닫히면 onClose를 부른다 */
 export function openModal(title: string, content: HTMLElement, onClose?: () => void): () => void {
   const backdrop = el('div', 'modal-backdrop');
@@ -23,6 +29,7 @@ export function openModal(title: string, content: HTMLElement, onClose?: () => v
   const close = () => {
     backdrop.remove();
     onClose?.();
+    for (const l of modalCloseListeners) l();
   };
   closeBtn.addEventListener('click', close);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });

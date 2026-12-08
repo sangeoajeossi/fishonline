@@ -55,9 +55,9 @@ export function buildLifeCard(card: LifeCard, session: GameSession): HTMLElement
   if (traitNames.length > 0) add(`버릇: ${traitNames.join(', ')}`);
   root.append(facts);
 
-  for (const r of card.rivals) root.append(relationRow(session, card, '⚔ 라이벌', r.ref, ` (${r.count}번)`));
+  for (const r of card.rivals) root.append(relationRow(session, card, '라이벌', r.ref, ` (${r.count}번)`));
   for (const f of card.friends) root.append(relationRow(session, card, '🐟 무리 친구', f, ''));
-  for (const b of card.buddies) root.append(relationRow(session, card, '💕 단짝', b.ref, b.days > 0 ? ` (${b.days}일)` : ''));
+  for (const b of card.buddies) root.append(relationRow(session, card, '단짝', b.ref, b.days > 0 ? ` (${b.days}일)` : ''));
   return root;
 }
 

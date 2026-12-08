@@ -19,16 +19,17 @@ export function parentName(parent: ParentInfo): string {
   return parent.ownerName ? `${parent.ownerName}의 ${parent.name}` : parent.name;
 }
 
-/** 엄마 정보 한 줄: 「👪 엄마 바다사랑의 나리(정어리) · 3대째 · 🏷 겁쟁이 · 🎓 빙글 돌기」. 남이 남긴 알이면 엄마의 버릇·배운 재주까지 */
-export function parentLine(parent: ParentInfo, generation: number): string {
-  const kind = parent.speciesId ? `(${getSpecies(parent.speciesId).name})` : '';
+/** 엄마 정보를 「항목, 값」 쌍으로: 엄마(종)·대물림, 남이 남긴 알이면 엄마의 버릇·재주까지 */
+export function parentRows(parent: ParentInfo, generation: number): [string, string][] {
+  const kind = parent.speciesId ? ` (${getSpecies(parent.speciesId).name})` : '';
   const traits = (parent.traits ?? []).map((id) => getTrait(id)?.name).filter(Boolean);
   const taught = (parent.taught ?? []).map((id) => getLesson(id)?.name).filter(Boolean);
   return [
-    `👪 엄마 ${parentName(parent)}${kind} · ${generation}대째`,
-    ...(traits.length > 0 ? [`🏷 ${traits.join('·')}`] : []),
-    ...(taught.length > 0 ? [`🎓 ${taught.join('·')}`] : []),
-  ].join(' · ');
+    ['엄마', `${parentName(parent)}${kind}`],
+    ['대물림', `${generation}대째`],
+    ...(traits.length > 0 ? [['엄마 버릇', traits.join(', ')] as [string, string]] : []),
+    ...(taught.length > 0 ? [['엄마 재주', taught.join(', ')] as [string, string]] : []),
+  ];
 }
 
 /** 받침 유무로 조사를 고른다. josa('상어', '이', '가') → '상어가' */
@@ -49,27 +50,36 @@ export function dayNightIcon(tick: number): string {
 export const STAGE_LABEL: Record<Stage, string> = { egg: '알', fry: '치어', infant: '유아기', juvenile: '성장기', adult: '성체' };
 export const DEPTH_LABEL: Record<DepthHabit, string> = { shallow: '얕은 바다', deep: '깊은 바다', both: '얕은·깊은 바다', diel: '낮엔 깊이, 밤엔 얕게' };
 
-// 종의 습성을 한 단어가 아니라 문장으로(한 단어만 있으면 「포식자」「플랑크톤」이 무슨 뜻인지 헷갈림 — 사용자 지적)
-const DIET_TEXT: Record<Diet, string> = {
-  predator: '🍽 다른 물고기를 사냥해 먹어요',
-  plankton: '🍽 작은 먹이(플랑크톤)를 걸러 먹어요 · 사냥은 안 해요',
-  omnivore: '🍽 이것저것 가리지 않고 먹어요',
-};
-const ACTIVE_TEXT: Record<ActiveTime, string> = { day: '☀️ 낮에 돌아다니고 밤엔 쉬어요', night: '🌙 밤에 돌아다니고 낮엔 쉬어요' };
-const DEPTH_TEXT: Record<DepthHabit, string> = {
-  shallow: '🌊 얕은 바다에 살아요', deep: '🌊 깊은 바다에 살아요', both: '🌊 얕은 바다와 깊은 바다를 오가요', diel: '🌊 낮엔 깊이 있다가 밤엔 얕게 올라와요',
-};
-const RANGE_TEXT: Record<RangeHabit, string> = { resident: '🧭 한곳에 머물러 지내요', roamer: '🧭 여기저기 돌아다녀요' };
+// 정보 창의 「항목: 값」 줄에 쓰는 짧은 값(앞에 항목 이름이 붙어서 한 단어여도 뜻이 통함)
+const DIET_SHORT: Record<Diet, string> = { predator: '육식 (다른 물고기를 사냥해요)', plankton: '플랑크톤 (사냥은 안 해요)', omnivore: '잡식' };
+const ACTIVE_SHORT: Record<ActiveTime, string> = { day: '낮에 돌아다녀요', night: '밤에 돌아다녀요' };
+const RANGE_SHORT: Record<RangeHabit, string> = { resident: '한곳에 머물러요', roamer: '여기저기 다녀요' };
 
-/** 그 종의 습성 문장들: 먹이·활동 시간·사는 깊이·다니는 범위(+무리) */
-export function habitLines(speciesId: string): string[] {
+/** 그 종의 습성을 「항목, 값」 쌍으로: 식성·활동·사는 곳·다님(+무리) */
+export function habitRows(speciesId: string): [string, string][] {
   const sp = getSpecies(speciesId);
-  return [DIET_TEXT[sp.diet], ACTIVE_TEXT[sp.active], DEPTH_TEXT[sp.depth], `${RANGE_TEXT[sp.range]}${sp.schooling ? ' · 무리를 지어 다녀요' : ''}`];
+  return [
+    ['식성', DIET_SHORT[sp.diet]],
+    ['활동', ACTIVE_SHORT[sp.active]],
+    ['사는 곳', DEPTH_LABEL[sp.depth]],
+    ['다님', `${RANGE_SHORT[sp.range]}${sp.schooling ? ' · 무리 지어' : ''}`],
+  ];
 }
+
 
 /** 색 변이를 앞에 붙인 종 이름. "금빛 정어리" */
 export function fishKind(speciesId: string, variant: VariantId): string {
   return `${variant === '' ? '' : `${VARIANT_NAME[variant]} `}${getSpecies(speciesId).name}`;
+}
+
+/** 희귀 색(색 변이) 물고기의 종 이름 옆에 붙이는 반짝 표시. 보통 색이면 null */
+export function rareMark(variant: VariantId): HTMLElement | null {
+  if (variant === '') return null;
+  const mark = document.createElement('span');
+  mark.className = 'rare-mark';
+  mark.textContent = '✨';
+  mark.title = `희귀한 ${VARIANT_NAME[variant]} 물고기`;
+  return mark;
 }
 
 /** 알이면 "알", 아니면 (색 변이 +) 종 이름 */
@@ -155,16 +165,34 @@ const EVENT_TEXT: Record<LogType, (e: LogEvent, fish: FishRef | undefined) => st
 };
 
 /** 예보 한 줄. 오기 전이면 "언제부터", 와 있으면 "몇 시간 남음". 포식자 무리는 경고, 구경거리는 반가운 소식으로 쓴다 */
-export function forecastText(f: Forecast, tick: number): string {
+/** 남은 현실 시간을 타이머 글자로: 1시간 넘으면 「1:05:30」, 아니면 「4:20」 */
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * 예보 문장. msLeft = 시작 전이면 시작까지, 진행 중이면 끝날 때까지 남은 현실 시간(ms) — 「N시간 뒤」는 언제인지 감이 안 와서 타이머로 보여 줌.
+ * 남은 시간은 GameSession.msUntilTick(시작·끝 시각)으로 구한다
+ */
+export function forecastText(f: Forecast, tick: number, msLeft: number): string {
   const zone = getZone(f.zoneId).name;
+  const timer = formatCountdown(msLeft);
   if (f.kind !== 'pack') {
     const name = SPECTACLE[f.kind].name;
-    if (tick < f.startTick) return `✨ ${dayLabel(f.startTick)}부터 ${zone}에 ${name} (${f.startTick - tick}시간 뒤)`;
-    return `🌟 지금 ${zone}에서 ${name} (${f.endTick - tick}시간 남음)`;
+    if (tick < f.startTick) return `${zone}에 곧 ${name} (${timer} 뒤 시작)`;
+    return `지금 ${zone}에 ${name} (${timer} 남음)`;
   }
-  const what = `${zone}에 ${getSpecies(f.speciesId).name} 무리`;
-  if (tick < f.startTick) return `⚠ ${dayLabel(f.startTick)}부터 ${what} (${f.startTick - tick}시간 뒤)`;
-  return `🚨 지금 ${what} 출몰 중 (${f.endTick - tick}시간 남음)`;
+  const pack = `${getSpecies(f.speciesId).name} 무리`;
+  if (tick < f.startTick) return `${zone}에 ${pack}가 와요 (${timer} 뒤)`;
+  return `${zone}에 ${pack}가 있어요 (${timer} 뒤 떠나요)`;
+}
+
+/** 그 예보의 다음 고비(시작 전이면 시작, 진행 중이면 끝) 바다 시각 */
+export function forecastDueTick(f: Forecast, tick: number): number {
+  return tick < f.startTick ? f.startTick : f.endTick;
 }
 
 /** 갈림길 질문 문장 */

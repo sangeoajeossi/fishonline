@@ -7,10 +7,11 @@ import { buildDexContent } from './ui/dexView';
 import { buildDigestContent } from './ui/digestView';
 import { FishInfoPanel } from './ui/fishInfoPanel';
 import { FishPanel } from './ui/fishPanel';
+import { PromptView } from './ui/promptView';
 import { addFullscreenButton } from './ui/fullscreen';
 import { ForecastBanner } from './ui/forecastBanner';
 import { buildFriendsContent } from './ui/friendsView';
-import { buildLifeCard, buildLifeCardList } from './ui/lifeCardView';
+import { buildLifeCardList } from './ui/lifeCardView';
 import { NewsFeed } from './ui/newsFeed';
 import { el, openModal, toast } from './ui/overlay';
 import { buildMoveContent } from './ui/moveView';
@@ -21,7 +22,8 @@ import { mountExtras } from './ui/extras';
 import { FloatTexts } from './ui/extras/floatText';
 import { TankView } from './ui/tankView';
 import { TopBar } from './ui/topBar';
-import { openMyAquarium } from './ui/visitView';
+import { openMyAquarium, useAquariumStage } from './ui/visitView';
+import { AquariumStage } from './ui/aquariumStage';
 
 function mustGet(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -32,18 +34,20 @@ function mustGet(id: string): HTMLElement {
 async function main(): Promise<void> {
   await loadFishSprites(); // 물고기 그림 파일을 다 불러온 뒤에 어항을 그린다
   const session = GameSession.load();
-  const infoPanel = new FishInfoPanel(mustGet('fishinfo'), session); // 다른 유저 물고기를 누르면 열리는 정보 창
   const sea = new TankView((fishId) => infoPanel.show(fishId));
+  sea.setClock((tick) => session.msUntilTick(tick)); // 예보 타이머: 바다 시각까지 남은 현실 시간
+  const infoPanel = new FishInfoPanel(mustGet('panel'), session, sea); // 다른 유저 물고기를 누르면 내 물고기 창 자리에 그 물고기 정보
   const seaHost = mustGet('sea');
   await sea.init(seaHost);
-  addFullscreenButton(seaHost); // 바다 어항 구석의 ⛶: 누르면 화면 가득. TankView가 host 크기에 맞춰 다시 그린다
-  const panel = new FishPanel(mustGet('panel'), session, (fishId) => {
-    const card = session.state.lifeCards.find((c) => c.fishId === fishId);
-    if (card) openModal('일생 카드', buildLifeCard(card, session));
-  });
+  // ⛶: PC는 바다가 이미 창 전체라 페이지 전체를 브라우저 전체화면으로(위에 얹은 창들도 보이게), 폰은 바다 화면만 화면 가득
+  const isPhone = () => window.matchMedia('(max-width: 760px), (max-height: 520px)').matches;
+  addFullscreenButton(seaHost, () => (isPhone() ? seaHost : document.documentElement));
+  const panel = new FishPanel(mustGet('panel'), session);
   const feed = new NewsFeed(mustGet('feed'), session);
   const forecast = new ForecastBanner(mustGet('forecast'), session);
   const notifier = new Notifier(session);
+  const prompt = new PromptView(mustGet('prompt'), session); // 이름 짓기·알 선택·갈림길: 바다 화면 위쪽 질문
+  useAquariumStage(new AquariumStage(seaHost, mustGet('panel'))); // 아쿠아리움은 바다 칸에서 수조로 바뀌어 보인다
 
   const topBar = new TopBar(mustGet('topbar'), session, {
     openDex: () => openModal('도감', buildDexContent(session.state)),
@@ -84,12 +88,13 @@ async function main(): Promise<void> {
     feed.render();
     forecast.render();
     infoPanel.refresh(); // 보던 물고기가 떠났거나 잡아먹혔으면 정보 창을 닫는다
+    prompt.render(); // 대답할 일이 생겼으면 가운데 창으로
   };
   session.onChange(renderAll);
   session.onDigest((digest, news) => {
     feed.markSeen();
     renderAll();
-    openModal('자리를 비운 동안', buildDigestContent(session, digest, news));
+    openModal('자리를 비운 동안', buildDigestContent(session, digest, news)); // 닫히면 promptView가 남은 질문을 띄운다(onModalClose)
   });
   // 보고 있는 동안 생긴 다른 유저 소식은 알림으로
   session.onNews((news) => news.forEach((line) => toast(line)));

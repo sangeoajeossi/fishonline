@@ -127,6 +127,8 @@ export interface Fish {
   pendingChoice: string | null;
   /** 알을 낳고 「알을 키울지(엄마는 아쿠아리움) / 알은 바다에 두고 엄마를 계속 키울지」 대답을 기다리는 중. 그동안 알을 더 낳지 않음 */
   eggPending?: boolean;
+  /** 막 부화해 유저가 이름을 지어 주길 기다리는 중(그전까진 임시 이름) */
+  unnamed?: boolean;
   /** 이 시각(tick) 전까지 덜 들킨다(가족을 잃은 뒤 알·치어가 숨죽이는 보호 기간) */
   safeUntil: number;
   /** 내 물고기가 갈림길에서 무리에 합류해 있는지(다른 유저 물고기는 쓰지 않음) */

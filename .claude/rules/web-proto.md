@@ -17,3 +17,7 @@ paths:
 - 갈림길 결과를 더함 > `sim/crossroads.ts`의 선택지 `outcomes` 표에 `feast`·`scare`·`tire`·`quiet`·`shelter`·`treasure` 도우미로 줄을 더한다(무게로 뽑힘). 같은 선택에 결과가 하나뿐이면 새로움이 없다(사용자 지적).
 - 예보를 화면에 보여 줌 > `world.forecasts` 대신 `sim/forecasts.ts`의 `noticedForecasts`(시작 6시간 전부터)로 읽는다.
 - 바다 화면에서 물고기 그림을 지움 > 바로 `destroy` 하지 말고 `tankView.ts`의 `letGo`로 `leaving`에 넘겨 사라지는 연출 뒤 지운다(갑자기 없어지면 사용자가 모션 없다고 지적함).
+- 화면 배치 > 위 줄 / 왼쪽 바다(`#sea`, 위엔 질문 `#prompt`만 겹침) / 오른쪽 칸(예보·내 물고기 `#panel`·일지 `#feed` 반씩). 다른 물고기 정보(`fishInfoPanel.ts`)·수조 정보(`aquariumStage.ts`)는 `#panel`을 숨기고 그 자리에 끼운다. 바다 위에 창을 얹지 않는다(사용자가 가린다고 지적).
+- 화면 꾸밈을 더함 > 색은 `src/style.css` 맨 위 `:root` 변수(`--ink`·`--panel`·`--sand` 등)만 쓰고, 새 창·카드는 같은 파일의 「픽셀 창」 선택자 목록에 넣어 테두리를 통일한다(둥근 모서리·흐린 그림자 금지). 제목·숫자는 `--pixel` 글꼴.
+- 유저에게 물을 것(이름 짓기·알·갈림길)을 더함 > `ui/promptView.ts`의 `askFor`에 순서대로 넣는다(바다 칸 위쪽 질문, 대답 전엔 안 닫힘). 모달이 열려 있으면 미뤘다가 `overlay.ts`의 `onModalClose`로 다시 띄운다.
+- 아쿠아리움을 보여 줌 > 모달 금지. `visitView.ts`가 `aquariumStage.ts`의 `show`로 바다 칸을 수조로 바꾸고 「바다로 돌아가기」. 수조 정보는 오른쪽 칸 내 물고기 창 자리.

@@ -23,6 +23,8 @@ export interface TankArt {
   /** 바위벽 때문에 헤엄칠 수 없는 왼쪽·오른쪽 폭 */
   wallLeft: number;
   wallRight: number;
+  /** 바다 화면 칸이 그림보다 길 때 위쪽 남는 곳을 이어 칠할 물 맨 위 색 */
+  waterTop: number;
 }
 
 /** 구역마다 같은 모양이 나오게 하는 작은 난수 */
@@ -208,7 +210,10 @@ export function tankArt(zoneId: number): TankArt {
   const canvas = pc.toCanvas();
   const shallow = getZone(zoneId).depth === 'shallow';
   const [wallLeft, wallRight] = painter.walls ?? [0, 0];
-  const art: TankArt = { background: Texture.from(canvas), canvas, swayCanvas, sway, lightRays: shallow, particles: shallow ? 'bubbles' : 'snow', wallLeft, wallRight };
+  const art: TankArt = {
+    background: Texture.from(canvas), canvas, swayCanvas, sway, lightRays: shallow, particles: shallow ? 'bubbles' : 'snow', wallLeft, wallRight,
+    waterTop: painter.water[0],
+  };
   cache.set(zoneId, art);
   return art;
 }

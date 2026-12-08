@@ -4,17 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FishOnline 프로토타입</title>
+    <!-- 글꼴: 제목·숫자는 픽셀 글꼴 갈무리(바다 화면의 픽셀 그림과 이어지게), 본문은 둥근 고운돋움(힐링 느낌) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css" />
   </head>
   <body>
+    <!-- 위 줄 / 왼쪽 바다 화면 / 오른쪽 칸(예보·내 물고기·바다 일지). 서로 겹치지 않게 구역을 나눈다. 폰에선 세로로 쌓는다 -->
     <header id="topbar"></header>
     <main id="layout">
       <section id="sea"></section>
-      <aside id="fishinfo"></aside>
+      <!-- 갈림길·알 낳은 뒤 선택·이름 짓기: 바다 화면 위쪽에 뜨는 질문(폰에선 바다 바로 위) -->
+      <div id="prompt"></div>
       <aside id="side">
         <div id="forecast"></div>
         <div id="panel"></div>
+        <section id="feed"></section>
       </aside>
-      <section id="feed"></section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

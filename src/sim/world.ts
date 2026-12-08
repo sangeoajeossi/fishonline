@@ -1,5 +1,5 @@
 // 바다(World)를 새로 만들고, 내 알을 놓고, 유저가 누르는 즉시 행동(밥·성장 촉진·목표·성체 선택·갈림길·이사·친구)을 처리한다.
-import { stageOf } from './body';
+import { isEgg, stageOf } from './body';
 import { endAllBuddies } from './buddies';
 import { logEvent } from './context';
 import { resolveCrossroad } from './crossroads';
@@ -180,12 +180,31 @@ function sendToAquarium(world: World, fish: Fish): void {
 /** 알에서 깨어나는 순간. 이 종을 본 것으로 친다(도감은 성체가 돼야 오름) */
 export function hatch(world: World, fish: Fish): void {
   fish.hatchAt = -1;
+  if (fish.owner === 'player') fish.unnamed = true; // 태어나면 유저가 이름을 지어 준다
   fish.bornTick = world.tick;
   fish.birthZone = fish.zoneId;
   world.dex[fish.speciesId].met = true;
   // 다른 유저가 남긴 알이면 「바다사랑의 나리의 알에서」처럼 주인 이름까지
   const parent = fish.parent;
   logEvent(world, fish, 'hatch', { parentName: parent ? (parent.ownerName ? `${parent.ownerName}의 ${parent.name}` : parent.name) : undefined });
+}
+
+/** 이름 글자 수 한도 */
+export const NAME_MAX = 8;
+
+/** 내 물고기 이름을 짓는다(앞뒤 빈칸은 지우고 NAME_MAX자까지). 빈 이름이면 false */
+export function nameFish(world: World, id: number, name: string): boolean {
+  const fish = findPlayerFish(world, id);
+  const clean = name.trim().slice(0, NAME_MAX);
+  if (!fish || clean === '') return false;
+  fish.name = clean;
+  fish.unnamed = false;
+  return true;
+}
+
+/** 이름 짓기 창에 넣어 둘 추천 이름(이미 쓴 이름과 겹치지 않게) */
+export function suggestName(world: World): string {
+  return pickName(world);
 }
 
 /** 갈림길 선택: 누르는 즉시 결과가 나온다 */
@@ -210,8 +229,8 @@ export function moveToZone(world: World, zoneId: number): boolean {
   endAllBuddies(world, 'moved');
   world.watched = [];
   world.zoneId = zoneId;
-  // 이미 시작한 구경거리는 그 자리에 없었으니 놓친 것으로 치고 지운다
-  world.forecasts = world.forecasts.filter((f) => f.kind !== 'pack' && !f.arrived);
+  // 포식자 무리 예보는 옛 구역 일이라 지운다. 구경거리는 진행 중이어도 남긴다(끝나기 전에 그 구역으로 오면 볼 수 있게)
+  world.forecasts = world.forecasts.filter((f) => f.kind !== 'pack');
   world.fish = world.fish.filter((f) => f.owner === 'player');
   for (const fish of world.fish) {
     fish.zoneId = zoneId;
@@ -219,6 +238,11 @@ export function moveToZone(world: World, zoneId: number): boolean {
     if (fish.alive) logEvent(world, fish, 'moved');
   }
   populateZone(world);
+  // 이미 진행 중인 구경거리 구역으로 왔으면 들어온 순간 구경한 사건(사진)을 남긴다(시작 때 있던 물고기와 같은 사건)
+  for (const f of world.forecasts) {
+    if (!f.arrived || f.zoneId !== zoneId) continue;
+    for (const fish of world.fish) if (fish.alive && !isEgg(fish)) logEvent(world, fish, 'spectacle', { kind: f.kind });
+  }
   return true;
 }
 

@@ -117,7 +117,8 @@ export class FishSprite {
     const hw = this.frames[0].width / 2;
     const hh = this.frames[0].height / 2;
     const left = this.area.x + hw;
-    const top = Math.max(this.area.y, hh + 2);
+    // 영역 위쪽에서 몸 절반이 잘리지 않게(영역이 화면 위로 넓어져 y가 음수여도 같은 여유: 원래 영역 위 16점 기준)
+    const top = this.area.y + Math.max(0, hh - 14);
     const w = Math.max(0, this.area.w - hw * 2);
     const h = Math.max(0, this.area.y + this.area.h - top);
     return { x: left + Math.random() * w, y: top + Math.random() * h };

@@ -13,7 +13,7 @@ const BUBBLE_GAP_RANGE = 4;
 
 export function mountAmbience({ topBar }: ExtrasDeps): void {
   const sound = new SeaSound();
-  const label = () => (sound.playing ? '🔊 바다 소리 켜짐' : '🔈 바다 소리');
+  const label = () => (sound.playing ? '바다 소리 끄기' : '바다 소리 켜기');
   const btn = el('button', 'btn ghost', label());
   btn.title = '파도·거품 소리를 켜고 꺼요';
   btn.addEventListener('click', () => {
@@ -21,7 +21,7 @@ export function mountAmbience({ topBar }: ExtrasDeps): void {
     else sound.start();
     btn.textContent = label();
   });
-  topBar.addButton(btn);
+  topBar.addButton('sea', btn); // 「바다」 탭
 }
 
 class SeaSound {

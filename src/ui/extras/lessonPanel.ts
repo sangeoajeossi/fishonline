@@ -21,7 +21,7 @@ export function mountLessons(deps: ExtrasDeps): void {
     const current = care?.lesson ? getLesson(care.lesson) : undefined;
     if (current) {
       const value = Math.round(care?.progress[current.id] ?? 0);
-      const head = el('div', '', `📚 배우는 중: ${current.name} — ${current.desc}`);
+      const head = el('div', '', `배우는 중: ${current.name} (${current.desc})`);
       const stop = el('button', 'chip', '쉬기');
       stop.addEventListener('click', () => session.setLesson(fish.id, null));
       head.append(' ', stop);
@@ -29,12 +29,12 @@ export function mountLessons(deps: ExtrasDeps): void {
       const fill = el('div', 'fill');
       fill.style.width = `${Math.round((value / LESSON_GOAL) * 100)}%`;
       track.append(fill);
-      box.append(head, track, el('div', 'muted small', `${value}/${LESSON_GOAL} · 깨어 있으면 저절로 늘고, 바다 화면에서 톡톡 쓰다듬으면 더 빨리 늘어요`));
+      box.append(head, track, el('div', 'muted small', `${value}/${LESSON_GOAL}. 깨어 있으면 저절로 늘고, 바다 화면에서 톡톡 쓰다듬으면 더 빨리 늘어요`));
     } else {
       const options = availableLessons(fish);
       if (options.length > 0) {
         const row = el('div', 'lesson-row');
-        row.append(el('span', 'muted small', '📚 가르치기'));
+        row.append(el('span', 'muted small', '가르치기'));
         for (const lesson of options) {
           const b = el('button', 'chip', lesson.name);
           b.title = lesson.desc;
@@ -45,7 +45,7 @@ export function mountLessons(deps: ExtrasDeps): void {
       }
     }
     const taught = (care?.taught ?? []).map((id) => getLesson(id)?.name).filter(Boolean);
-    if (taught.length > 0) box.append(el('div', 'taught-line', `🎓 배운 것: ${taught.join(' · ')}`));
+    if (taught.length > 0) box.append(el('div', 'taught-line', `배운 것: ${taught.join(', ')}`));
     return box.childElementCount > 0 ? box : null;
   });
   new TrickShow(deps.tank, deps.floats);

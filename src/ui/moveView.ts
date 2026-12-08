@@ -31,7 +31,7 @@ export function buildMoveContent(session: GameSession, close: () => void): HTMLE
         const who = blockers.slice(0, 2).map((f) => `${f.name}(${getSpecies(f.speciesId).name})`).join(', ');
         card.append(el('div', 'blocked small', `${josa(who, '은', '는')} ${DEPTH_LABEL[zone.depth === 'shallow' ? 'deep' : 'shallow']}에서만 살아서 못 가요`));
       } else {
-        const btn = el('button', 'btn primary', `🏠 이사 ${PRICE_MOVE}P`);
+        const btn = el('button', 'btn primary', `이사하기 ${PRICE_MOVE}P`);
         btn.disabled = session.points < PRICE_MOVE;
         btn.addEventListener('click', () => {
           if (!session.moveZone(zone.id)) return;

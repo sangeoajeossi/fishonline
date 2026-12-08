@@ -9,7 +9,7 @@ import { buildLifeCard } from './lifeCardView';
 import { narrate } from './narration';
 import { el } from './overlay';
 import { buildPhotoCard, pinButton, type PhotoSubject } from './photoView';
-import { dayLabel, findFishRef, forecastText, pendingPrompt } from './text';
+import { dayLabel, findFishRef, forecastDueTick, forecastText, pendingPrompt } from './text';
 
 /** 덧붙인 기능이 요약 창에 끼워 넣을 칸(지켜보는 물고기 소식·마중 등). 없으면 null */
 export type DigestSection = (session: GameSession, digest: Digest) => HTMLElement | null;
@@ -34,7 +34,7 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
     root.append(box);
   }
   // 다가오는·진행 중인 예보
-  for (const f of noticedForecasts(world)) root.append(el('div', `${forecastClass(f, world.tick)} digest-forecast`, forecastText(f, world.tick)));
+  for (const f of noticedForecasts(world)) root.append(el('div', `${forecastClass(f, world.tick)} digest-forecast`, forecastText(f, world.tick, session.msUntilTick(forecastDueTick(f, world.tick)))));
   for (const section of digestSections) {
     const node = section(session, digest);
     if (node) root.append(node);
@@ -44,11 +44,12 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
 
   // 대답을 기다리는 갈림길: 오른쪽 목록에서 고르게 안내
   // 갈림길이나 알 낳은 뒤 선택을 기다리는 물고기
-  const waiting = world.fish.filter((f) => f.owner === 'player' && f.alive && !isEgg(f) && (f.pendingChoice || f.eggPending));
+  const waiting = world.fish.filter((f) => f.owner === 'player' && f.alive && !isEgg(f) && (f.pendingChoice || f.eggPending || f.unnamed));
   if (waiting.length > 0) {
     const box = el('div', 'digest-waiting');
     box.append(el('h4', '', '❓ 선택을 기다리는 물고기'));
-    for (const f of waiting) box.append(el('div', '', `${f.name}: ${f.pendingChoice ? pendingPrompt(world, f) : '알을 낳았어요 — 키울지 바다에 둘지'}`));
+    // 이름을 아직 안 지었으면 이름 대신 「새로 태어난 물고기」
+    for (const f of waiting) box.append(el('div', '', `${f.unnamed ? '새로 태어난 물고기' : f.name}: ${f.pendingChoice ? pendingPrompt(world, f) : f.eggPending ? '알을 낳았어요 — 키울지 바다에 둘지' : '이름을 지어 주세요'}`));
     box.append(el('div', 'muted small', '오른쪽 내 물고기 목록에서 골라 주세요'));
     root.append(box);
   }

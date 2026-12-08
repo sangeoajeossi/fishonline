@@ -1,5 +1,6 @@
 // 브라우저 알림: 탭을 열어 둔 채 다른 일을 하는 동안, 미리 알 수 있는 앞일(예보 2시간 전·알 부화)을 그 시각에 맞춰 알린다.
 // 탭을 닫으면 알림은 오지 않는다(서버가 보내는 알림은 정식에서).
+import { TICK_MS } from '../game/config';
 import type { GameSession } from '../game/session';
 import { isEgg } from '../sim/body';
 import { forecastText } from './text';
@@ -58,10 +59,10 @@ export class Notifier {
   private schedule(): void {
     const world = this.session.state;
     for (const f of world.forecasts) {
-      if (!f.arrived) this.at(f.startTick - FORECAST_LEAD, forecastText(f, f.startTick - FORECAST_LEAD));
+      if (!f.arrived) this.at(f.startTick - FORECAST_LEAD, forecastText(f, f.startTick - FORECAST_LEAD, FORECAST_LEAD * TICK_MS));
     }
     for (const fish of world.fish) {
-      if (fish.owner === 'player' && fish.alive && isEgg(fish)) this.at(fish.hatchAt, `${fish.name}의 알이 깨어났어요. 무엇이 태어났을까요?`);
+      if (fish.owner === 'player' && fish.alive && isEgg(fish)) this.at(fish.hatchAt, '내 알이 깨어났어요. 이름을 지어 주세요!');
     }
   }
 }

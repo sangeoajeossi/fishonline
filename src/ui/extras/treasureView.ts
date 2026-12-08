@@ -8,9 +8,9 @@ import type { GameSession } from '../../game/session';
 const RARITY_LABEL: Record<TreasureRarity, string> = { common: '흔함', uncommon: '가끔', rare: '귀함' };
 
 export function mountTreasures({ session, topBar }: ExtrasDeps): void {
-  const btn = el('button', 'btn', '🧺 보물 서랍');
+  const btn = el('button', 'btn', '보물 서랍');
   btn.addEventListener('click', () => openModal('보물 서랍', buildTreasureContent(session)));
-  topBar.addButton(btn);
+  topBar.addButton('records', btn); // 「기록」 탭
 }
 
 function buildTreasureContent(session: GameSession): HTMLElement {
