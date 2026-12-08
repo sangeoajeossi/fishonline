@@ -471,45 +471,51 @@ const SPECIES = {
     },
   },
   // ── 아래 5종(2026-12 추가): 실제 성장 과정에 맞춘 4단계 ──
-  // 노랑가오리: 새끼를 낳는 종이라 갓 태어나도 어미를 닮은 작은 가오리(색이 옅고 눈이 크다). 위에서 비스듬히 본 납작한 원반 + 긴 채찍 꼬리, 커서 꼬리 가시가 생긴다
-  '13_노랑가오리': {
-    cell: [72, 36], bg: [0x6fd0f0, 0x2f8abf],
+  // 대왕쥐가오리: 새끼 한 마리를 낳는 종이라 갓 태어나도 어미를 닮은 작은 쥐가오리(태어날 때 폭 약 1.2m, 다 크면 7m까지).
+  // 위에서 비스듬히 본 모습: 뒤로 젖혀진 긴 날개(가슴지느러미), 머리 앞의 두 뿔(머리지느러미)과 그 사이 넓은 입, 등의 흰 어깨 무늬, 짧은 꼬리.
+  // 색은 사용자 결정으로 파란색(실제 등은 거의 검정). 어릴수록 옅고, 어깨 무늬는 유아기부터 또렷해진다
+  '13_대왕쥐가오리': {
+    cell: [60, 56], bg: [0x4fa8d0, 0x1a4f80],
     draw(cx, cy, s, tg) {
       const k = [0.42, 0.58, 0.78, 1][s];
-      const rx = 20 * k, ry = 11 * k;
-      const bx = cx + rx * 0.55; // 꼬리가 길어 원반을 오른쪽으로 비켜 놓는다
-      const c = [0xd8b48a, 0xc89a62, 0xbb8a4e, 0xb07c40][s];
-      const rim = [0xf0b890, 0xe89a5a, 0xe0843e, 0xd8702c][s]; // 배 쪽 가장자리의 주황빛
+      const rx = 15 * k, sy = 24 * k; // rx = 몸 앞뒤 반길이, sy = 날개 반폭
+      const bx = cx + rx * 0.15, by = cy + sy * 0.12; // 먼 날개(위)가 원근으로 짧아서 아래로 조금 내린다
+      const c = [0x6a9ae0, 0x4a84d4, 0x3570c4, 0x285fb4][s];
+      const belly = 0xeef3f8;
       ALPHA = 1; T = tg;
-      // 채찍 꼬리
-      const tailPts = bez([bx - rx * 0.62, cy + ry * 0.05], [bx - rx * 1.3, cy + ry * 0.55], [bx - rx * 2.1, cy - ry * 0.1], 40);
-      tailPts.forEach(([x, y], i) => { put(x, y, sh(c, 0.8)); if (i < 14) put(x, y + 1, sh(c, 0.7)); });
-      // 배지느러미(원반 뒤 작은 잎)
-      fill(ell(bx - rx * 0.58, cy + ry * 0.3, Math.max(1, rx * 0.14), Math.max(1, ry * 0.2), 12), sh(c, 0.85));
-      // 원반: 앞(오른쪽)이 뾰족, 먼 날개는 위로 좁게, 가까운 날개는 아래로 넓게
-      const disc = [
-        ...bez([bx + rx, cy - ry * 0.05], [bx + rx * 0.55, cy - ry * 0.75], [bx - rx * 0.05, cy - ry * 0.8]),
-        ...bez([bx - rx * 0.05, cy - ry * 0.8], [bx - rx * 0.45, cy - ry * 0.55], [bx - rx * 0.65, cy + ry * 0.05]),
-        ...bez([bx - rx * 0.65, cy + ry * 0.05], [bx - rx * 0.5, cy + ry * 0.7], [bx - rx * 0.1, cy + ry]),
-        ...bez([bx - rx * 0.1, cy + ry], [bx + rx * 0.6, cy + ry * 0.85], [bx + rx, cy - ry * 0.05]),
+      // 짧은 꼬리
+      bez([bx - rx * 0.7, by], [bx - rx * 1.1, by + 1], [bx - rx * 1.5, by + 0.5], 12).forEach(([x, y]) => put(x, y, sh(c, 0.7)));
+      // 배지느러미(꼬리 밑동 양옆 작은 잎)
+      fill(ell(bx - rx * 0.62, by - sy * 0.06, Math.max(1, rx * 0.12), Math.max(1, sy * 0.06), 10), sh(c, 0.85));
+      fill(ell(bx - rx * 0.62, by + sy * 0.08, Math.max(1, rx * 0.12), Math.max(1, sy * 0.07), 10), sh(c, 0.85));
+      // 몸과 날개: 머리(오른쪽) → 먼 날개 끝(위, 뒤로 젖힘) → 꼬리 밑동 → 가까운 날개 끝(아래) → 머리
+      const body = [
+        [bx + rx * 0.95, by - sy * 0.1],
+        ...bez([bx + rx * 0.7, by - sy * 0.18], [bx + rx * 0.35, by - sy * 0.62], [bx - rx * 0.25, by - sy * 0.75]),
+        ...bez([bx - rx * 0.25, by - sy * 0.75], [bx - rx * 0.2, by - sy * 0.35], [bx - rx * 0.7, by - sy * 0.08]),
+        [bx - rx * 0.78, by],
+        ...bez([bx - rx * 0.7, by + sy * 0.1], [bx - rx * 0.2, by + sy * 0.45], [bx - rx * 0.3, by + sy]),
+        ...bez([bx - rx * 0.3, by + sy], [bx + rx * 0.35, by + sy * 0.8], [bx + rx * 0.7, by + sy * 0.2]),
+        [bx + rx * 0.95, by + sy * 0.1],
       ];
-      fill(disc, (x, y) => {
-        const nx = (x - bx + rx * 0.05) / (rx * 0.78), ny = (y - cy - ry * 0.05) / (ry * 0.72);
-        if (nx * nx + ny * ny < 1) return cel(c, 0.7 - ny * 0.3 - (nx * nx + ny * ny) * 0.3);
-        return s >= 1 && y > cy + ry * 0.25 ? rim : sh(c, 0.85);
+      fill(body, (x, y) => {
+        const ny = (y - by) / sy;
+        return cel(c, 0.66 - Math.abs(ny) * 0.5 + (x - bx) / (rx * 6));
       });
-      if (s >= 1) for (let x = Math.round(bx - rx * 0.5); x < bx + rx * 0.6; x++) put(x, Math.round(cy - ry * 0.05), mix(c, 0xffffff, 0.25)); // 등뼈 줄
+      // 머리 앞 두 뿔(머리지느러미): 어릴 땐 돌돌 말려 짧다
+      const horn = [0.25, 0.32, 0.38, 0.42][s];
+      for (const side of [-1, 1]) fill([[bx + rx * 0.82, by + side * sy * 0.05], [bx + rx * (0.9 + horn), by + side * sy * 0.13], [bx + rx * 0.82, by + side * sy * 0.19]], sh(c, 0.8));
+      // 흰 어깨 무늬(등의 양쪽, 날개 뿌리에서 뒤로 뾰족한 삼각형)
+      if (s >= 1) for (const side of [-1, 1]) fill([[bx + rx * 0.35, by + side * sy * 0.14], [bx - rx * 0.15, by + side * sy * 0.36], [bx - rx * 0.05, by + side * sy * 0.16]], mix(c, 0xffffff, s === 1 ? 0.45 : 0.7));
+      // 등 가운데 줄
+      for (let x = Math.round(bx - rx * 0.6); x < bx + rx * 0.6; x++) put(x, Math.round(by), mix(c, 0xffffff, 0.18));
+      // 가까운 날개 뒤쪽 가장자리로 흰 배가 한 줄 보인다
+      if (s >= 1) bez([bx - rx * 0.7, by + sy * 0.1], [bx - rx * 0.2, by + sy * 0.45], [bx - rx * 0.3, by + sy], 24).forEach(([x, y], i) => { if (i > 12) put(x + 1, y, mix(c, belly, 0.55)); });
       outline(tg, 0.5);
       T = tg + 1;
-      // 꼬리 가시(성장기부터)
-      if (s >= 2) for (let i = 0; i < 3 + s; i++) put(tailPts[9 + i][0], tailPts[9 + i][1] - 1, 0xf4ecd8);
-      // 머리 위에 나란히 붙은 두 눈과 그 뒤 숨구멍
-      for (const [ex, ey] of [[bx + rx * 0.5, cy - ry * 0.32], [bx + rx * 0.5, cy + ry * 0.1]]) {
-        const X = Math.round(ex), Y = Math.round(ey);
-        put(X, Y, 0x1a1410); put(X + 1, Y, 0x1a1410); if (s <= 1) { put(X, Y + 1, 0x1a1410); put(X + 1, Y + 1, 0x1a1410); }
-        put(X, Y - 1, mix(c, 0xffffff, 0.45));
-        put(X - 3, Y, sh(c, 0.55));
-      }
+      // 넓은 입(두 뿔 사이)과 뿔 밑동 양쪽의 눈
+      if (s >= 1) for (let dy = -1; dy <= 1; dy++) put(bx + rx * 0.97, by + dy, 0x101c30);
+      for (const side of [-1, 1]) { const ex = Math.round(bx + rx * 0.78), ey = Math.round(by + side * sy * 0.2); put(ex, ey, 0x0a0a0e); put(ex + 1, ey, 0x0a0a0e); put(ex, ey - 1, 0xffffff); }
     },
   },
   // 넙치(광어): 알에서 나온 치어는 보통 물고기처럼 똑바로 헤엄치는 투명한 아기(긴 등지느러미 가시 하나). 자라면서 오른쪽 눈이 머리 위를 넘어오고,
@@ -727,7 +733,7 @@ const GAME = {
   '01_흰동가리': ['clownfish', 'tail'], '02_정어리': ['sardine', 'tail'], '03_샛비늘치': ['lanternfish', 'tail'], '04_해마': ['seahorse', 'bottom'],
   '05_고등어': ['mackerel', 'tail'], '06_쏠배감펭': ['lionfish', 'tail'], '07_문어': ['octopus', 'bottom'], '08_아귀': ['anglerfish', 'tail'],
   '09_개복치': ['sunfish', 'tail'], '10_곰치': ['moray', 'tail'], '11_참다랑어': ['tuna', 'tail'], '12_청상아리': ['shark', 'tail'],
-  '13_노랑가오리': ['stingray', 'tail'], '14_넙치': ['flounder', 'tail'], '15_붕장어': ['conger', 'tail'], '16_조피볼락': ['rockfish', 'tail'], '17_살오징어': ['squid', 'tail'],
+  '13_대왕쥐가오리': ['manta', 'flap'], '14_넙치': ['flounder', 'tail'], '15_붕장어': ['conger', 'tail'], '16_조피볼락': ['rockfish', 'tail'], '17_살오징어': ['squid', 'tail'],
 };
 
 /** 지금 도화지에서 칠해진 부분만 1칸 여백을 두고 잘라 낸다 */
@@ -740,10 +746,12 @@ function crop() {
   return { w, h, get };
 }
 
-/** 헤엄 2번째 프레임: 꼬리 쪽(왼쪽 30%)을 1칸 위로, 또는 아래쪽 30%를 1칸 옆으로 비튼다 */
+/** 헤엄 2번째 프레임: 꼬리 쪽(왼쪽 30%)을 1칸 위로, 아래쪽 30%를 1칸 옆으로, 또는 위아래 날개를 1칸 접는다 */
 function wagged(f, mode) {
   return (x, y) => {
     if (mode === 'tail') return x < f.w * 0.3 ? f.get(x, y + 1) : f.get(x, y);
+    // flap: 날갯짓(가오리) — 위쪽 30%는 1칸 아래로, 아래쪽 30%는 1칸 위로 접는다
+    if (mode === 'flap') return y < f.h * 0.3 ? f.get(x, y - 1) : y > f.h * 0.7 ? f.get(x, y + 1) : f.get(x, y);
     return y > f.h * 0.7 ? f.get(x - 1, y) : f.get(x, y);
   };
 }

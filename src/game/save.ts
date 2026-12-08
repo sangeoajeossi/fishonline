@@ -66,7 +66,8 @@ export function loadSave(): SaveData | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const data = JSON.parse(raw) as SaveData;
+    // 노랑가오리(stingray)를 대왕쥐가오리(manta)로 바꿨다(사용자 결정): 옛 저장의 종 id를 통째로 옮긴다. 종 id는 따옴표째로만 나와 다른 글과 안 겹친다
+    const data = JSON.parse(raw.replaceAll('"stingray"', '"manta"')) as SaveData;
     if (data.world?.version !== WORLD_VERSION) return null; // 형식이 바뀐 옛 저장은 버린다
     addMissingSpecies(data.world); // 저장 뒤에 새로 생긴 종이 있으면 도감 칸·바다 물고기를 채운다
     return data;
