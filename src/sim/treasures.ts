@@ -6,6 +6,7 @@ import { isAwake, logEvent, type TickContext } from './context';
 import { chance, pickWeighted } from './rng';
 import { traitMult } from './traits';
 import type { Fish, World } from './types';
+import { hourOfDay } from './zones';
 
 export type TreasureRarity = 'common' | 'uncommon' | 'rare';
 
@@ -46,8 +47,10 @@ export const TREASURES: readonly TreasureDef[] = [
 ];
 
 const RARITY_WEIGHT: Record<TreasureRarity, number> = { common: 10, uncommon: 4, rare: 1 };
-/** 깨어 있는 내 물고기 한 마리가 한 시간에 보물을 주울 확률(하루 깨어 있는 12시간이면 사흘에 한 번쯤. 8마리면 하루 2~3개라 소식이 보물로 도배되지 않음) */
-const FIND_CHANCE = 0.025;
+/** 깨어 있는 내 물고기 한 마리가 한 시간에 보물을 주울 확률(하루 깨어 있는 12시간이면 약 2번에 1번) */
+const FIND_CHANCE = 0.05;
+/** 바다의 하루에 내 물고기들이 다 합쳐 주워 올 수 있는 보물 수. 이유: 마릿수가 늘어도 소식이 보물로 도배되지 않게 */
+const MAX_FINDS_PER_DAY = 2;
 
 const byId = new Map(TREASURES.map((t) => [t.id, t]));
 
@@ -78,9 +81,20 @@ export function addTreasure(world: World, id: string): void {
   box[id] = (box[id] ?? 0) + 1;
 }
 
-/** 한 시간마다(내 물고기만): 깨어 있으면 가끔 그 구역 보물을 주워 온다. 모험가 버릇이면 더 자주 */
+/** 오늘(바다의 하루) 내 물고기들이 이미 주워 온 보물 수. 최근 사건부터 오늘 0시까지만 거꾸로 센다 */
+function foundToday(world: Readonly<World>): number {
+  const dayStart = world.tick - hourOfDay(world.tick);
+  let count = 0;
+  for (let i = world.events.length - 1; i >= 0 && world.events[i].tick >= dayStart; i--) {
+    if (world.events[i].type === 'found') count++;
+  }
+  return count;
+}
+
+/** 한 시간마다(내 물고기만): 깨어 있으면 가끔 그 구역 보물을 주워 온다. 모험가 버릇이면 더 자주. 오늘 몫(MAX_FINDS_PER_DAY)을 다 주웠으면 쉰다 */
 export function maybeFindTreasure(ctx: TickContext, fish: Fish): void {
   if (!isOn('treasures') || fish.owner !== 'player' || isEgg(fish) || !isAwake(ctx, fish)) return;
+  if (foundToday(ctx.world) >= MAX_FINDS_PER_DAY) return;
   if (!chance(ctx.world, FIND_CHANCE * traitMult(fish, 'crossroad'))) return;
   const pool = treasuresOfZone(fish.zoneId);
   const found = pickWeighted(ctx.world, pool, (t) => RARITY_WEIGHT[t.rarity]);
