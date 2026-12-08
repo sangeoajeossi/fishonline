@@ -50,6 +50,9 @@ body {
 .fish-card { background: #0d2740; border: 1px solid #1e3d5c; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
 .fish-card.pending { border-color: #f2d04b; box-shadow: 0 0 0 1px #f2d04b55; }
 .fish-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.fish-head.toggle { cursor: pointer; user-select: none; }
+.fish-head .fold-mark { margin-left: 4px; color: #8fb3d1; font-size: 12px; }
+.fold-summary.hungry { color: #f2a65a; }
 .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid #ffffff55; }
 .badge { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #1e3d5c; color: #9fc3dd; }
 .badge.on { background: #1f7a5c; color: #fff; }

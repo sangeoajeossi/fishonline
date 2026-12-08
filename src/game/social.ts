@@ -60,7 +60,10 @@ export function runSocialDay(meta: PlayerMeta, day: number, aquariumSize: number
     const liked = Math.min(visitors, Math.round(visitors * (0.4 + Math.random() * 0.4)));
     if (visitors > 0) {
       meta.likes += liked;
-      news.push(`🐠 ${visitors}명이 내 아쿠아리움을 구경하고 좋아요 ${liked}개를 남겼어요`);
+      // 날마다 한 줄씩 쌓지 않고 수만 모아 둔다(며칠 비웠다 와도 소식은 takeVisitNews가 한 줄로)
+      const sum = (meta.visitUnread ??= { visitors: 0, liked: 0 });
+      sum.visitors += visitors;
+      sum.liked += liked;
     }
   }
 
@@ -83,6 +86,13 @@ export function runSocialDay(meta: PlayerMeta, day: number, aquariumSize: number
   }
   meta.shellsPending = still;
   return news;
+}
+
+/** 모아 둔 구경꾼·좋아요 수를 소식 한 줄로 꺼내고 비운다. 없으면 빈 목록 */
+export function takeVisitNews(meta: PlayerMeta): string[] {
+  const sum = meta.visitUnread;
+  meta.visitUnread = undefined;
+  return sum && sum.visitors > 0 ? [`🐠 ${sum.visitors}명이 내 아쿠아리움을 구경하고 좋아요 ${sum.liked}개를 남겼어요`] : [];
 }
 
 /** 오늘 이 주인에게 좋아요를 누를 수 있는지(주인마다 바다의 하루에 한 번) */

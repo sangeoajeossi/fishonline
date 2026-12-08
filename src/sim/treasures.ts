@@ -46,8 +46,8 @@ export const TREASURES: readonly TreasureDef[] = [
 ];
 
 const RARITY_WEIGHT: Record<TreasureRarity, number> = { common: 10, uncommon: 4, rare: 1 };
-/** 깨어 있는 내 물고기 한 마리가 한 시간에 보물을 주울 확률(하루 깨어 있는 12시간이면 약 2번에 1번) */
-const FIND_CHANCE = 0.05;
+/** 깨어 있는 내 물고기 한 마리가 한 시간에 보물을 주울 확률(하루 깨어 있는 12시간이면 사흘에 한 번쯤. 8마리면 하루 2~3개라 소식이 보물로 도배되지 않음) */
+const FIND_CHANCE = 0.025;
 
 const byId = new Map(TREASURES.map((t) => [t.id, t]));
 

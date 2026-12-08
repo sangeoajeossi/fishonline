@@ -21,6 +21,8 @@ export class FishPanel {
 
   private readonly openLifeCard: (fishId: number) => void;
   private readonly sections: FishCardSection[] = [];
+  /** 펼쳐 둔 카드의 물고기 id. 나머지 카드는 이름·성장·배고픔 한 줄만 보인다(여러 마리일 때 목록이 너무 길어지지 않게) */
+  private readonly opened = new Set<number>();
 
   constructor(host: HTMLElement, session: GameSession, openLifeCard: (fishId: number) => void) {
     this.host = host;
@@ -44,12 +46,14 @@ export class FishPanel {
     const scroll = this.host.scrollTop;
     this.host.replaceChildren(el('h3', 'panel-title', `내 물고기 ${alive.length}마리`));
     if (alive.length === 0) this.host.append(el('p', 'empty', '바다에 내 물고기가 없어요. 위에서 알을 사 보세요.'));
-    for (const fish of alive) this.host.append(this.card(fish));
+    // 한 마리뿐이면 접을 이유가 없어 늘 펼친다
+    for (const fish of alive) this.host.append(this.card(fish, alive.length <= 1 || this.opened.has(fish.id)));
     if (dead.length > 0) this.host.append(this.deadList(dead));
     this.host.scrollTop = scroll;
   }
 
-  private card(fish: Fish): HTMLElement {
+  /** 물고기 카드. open이 false면 이름 줄과 성장·배고픔 한 줄만(이름 줄을 누르면 펼침) */
+  private card(fish: Fish, open: boolean): HTMLElement {
     const card = el('div', 'fish-card');
     const stage = stageOf(fish);
     const head = el('div', 'fish-head');
@@ -64,6 +68,21 @@ export class FishPanel {
       return card;
     }
 
+    // 이름 줄을 누르면 접고 펼친다
+    head.classList.add('toggle');
+    head.append(el('span', 'fold-mark', open ? '▾' : '▸'));
+    head.addEventListener('click', () => {
+      if (!this.opened.delete(fish.id)) this.opened.add(fish.id);
+      this.render();
+    });
+    const waiting = isAdultChoicePending(fish) || !!fish.pendingChoice;
+    if (waiting) card.classList.add('pending');
+    if (!open) {
+      const summary = `성장 ${Math.round(fish.growth)} · 배고픔 ${Math.round(fish.hunger)}${waiting ? ' · ❗ 고를 것이 있어요' : ''}`;
+      card.append(el('div', `muted small fold-summary${fish.hunger >= 60 ? ' hungry' : ''}`, summary));
+      return card;
+    }
+
     const sp = getSpecies(fish.speciesId);
     card.append(
       bar('성장', fish.growth, 'grow'),
@@ -72,7 +91,6 @@ export class FishPanel {
     );
 
     if (isAdultChoicePending(fish)) {
-      card.classList.add('pending');
       const box = el('div', 'adult-choice');
       box.append(el('div', '', '🎉 성체가 됐어요! 어떻게 할까요?'));
       const toAq = el('button', 'btn primary', '아쿠아리움으로 데려오기');

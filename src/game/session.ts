@@ -12,7 +12,7 @@ import {
 } from './config';
 import { clearSave, loadSave, writeSave, type PhotoEntry, type PlayerMeta } from './save';
 import { buyItem, hasPass, selectTag } from './shop';
-import { giveLike, runSocialDay, sendShell } from './social';
+import { giveLike, runSocialDay, sendShell, takeVisitNews } from './social';
 import { pet, type PetResult } from './care';
 import { toggleFollow, type FollowResult } from './follow';
 import { leaveSticker, runGuestbookDay, takeGuestbookNews } from './guestbook';
@@ -117,9 +117,9 @@ export class GameSession {
     }
   }
 
-  /** 쌓인 소식을 꺼내 비운다 */
+  /** 쌓인 소식을 꺼내 비운다. 구경꾼 수와 방명록 새 글은 며칠치를 한 줄씩으로 합쳐서 */
   private takeNews(): string[] {
-    return [...this.meta.socialNews.splice(0), ...takeGuestbookNews(this.meta)]; // 방명록(기능 9): 며칠치 새 글을 한 줄로
+    return [...takeVisitNews(this.meta), ...this.meta.socialNews.splice(0), ...takeGuestbookNews(this.meta)]; // 방명록(기능 9)
   }
 
   /** 현실 시간이 흐른 만큼 바다를 돌린다. 화면을 보고 있었으면 시간당 포인트를 주고 소식을 바로 알린다 */

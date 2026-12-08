@@ -45,6 +45,8 @@ export interface PlayerMeta {
   stickersGiven?: Record<string, number>;
   /** 방명록(기능 9): 아직 소식으로 알리지 않은 새 글 수(여러 날 비워도 소식은 한 줄로 합쳐 알림) */
   guestbookUnread?: number;
+  /** 아직 소식으로 알리지 않은 구경꾼 수와 좋아요 수(여러 날 비워도 소식은 한 줄로 합쳐 알림) */
+  visitUnread?: { visitors: number; liked: number };
 }
 
 /** 앨범 사진 한 장: 사건과, 물고기가 사라져도 남게 복사해 둔 이름·종·색 변이 */
