@@ -3,6 +3,7 @@
 import { Application, Container, Sprite, Text } from 'pixi.js';
 import type { VariantId } from '../sim/types';
 import { FishSprite, type Rect } from './fishSprite';
+import { followTurnedScreen } from './fullscreen';
 import { decorArt } from './pixel/decorArt';
 import { fishFrames, swimsLow } from './pixel/fishArt';
 import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
@@ -45,6 +46,7 @@ export class AquariumView {
       return;
     }
     host.appendChild(app.canvas);
+    followTurnedScreen(app); // 폰 전체화면에서 바다 칸을 90° 돌려도 누른 수조 물고기가 맞게
     this.app = app;
 
     const tank = new Container();

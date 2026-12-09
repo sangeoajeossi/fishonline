@@ -10,6 +10,7 @@ import { schoolOf } from '../sim/schools';
 import type { Fish, ForecastKindId, World } from '../sim/types';
 import { isNightAt } from '../sim/zones';
 import { FishSprite, type Emote, type Rect } from './fishSprite';
+import { followTurnedScreen } from './fullscreen';
 import { eggTexture, fishFrames, swimsLow, type Outline } from './pixel/fishArt';
 import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 import { whaleTexture } from './pixel/whaleArt';
@@ -246,6 +247,7 @@ export class TankView {
     TextureSource.defaultOptions.scaleMode = 'nearest'; // 픽셀 그림이 흐려지지 않게 가장 가까운 점으로 확대
     await this.app.init({ resizeTo: host, background: 0x050b14, antialias: false, roundPixels: true });
     host.appendChild(this.app.canvas);
+    followTurnedScreen(this.app); // 폰 전체화면에서 바다를 90° 돌려도 누른 물고기가 맞게
 
     this.whale.anchor.set(0.5);
     this.whale.visible = false;

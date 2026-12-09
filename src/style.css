@@ -374,4 +374,9 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; align-se
   .aq-side { flex: none; overflow-y: visible; }
   /* 전체화면 바다는 보이는 화면 크기에 맞춘다. dvh = 주소줄을 뺀 높이 */
   #sea.fullscreen, .aquarium-host.fullscreen { right: auto; bottom: auto; width: 100vw; height: 100vh; height: 100dvh; margin: 0; }
+  /* 전체화면인데 화면이 세로로 남으면(방향 잠금을 못 하는 아이폰 등) 바다를 시계 방향 90° 돌려 가로로 채운다.
+     상자는 왼쪽 위에 두고 돌린 뒤 화면 폭만큼 밀어 넣는다(화면 밖에 두면 가로 스크롤이 생김). 누른 자리는 fullscreen.ts의 followTurnedScreen이 맞춘다 */
+  @media (orientation: portrait) {
+    #sea.fullscreen { top: 0; left: 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: top left; transform: translateX(100vw) rotate(90deg); }
+  }
 }
