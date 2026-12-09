@@ -179,8 +179,9 @@ body { height: 100vh; overflow: hidden; }
 .dex-card { background: var(--ink); padding: 8px; margin: 2px; display: flex; flex-direction: column; gap: 3px; }
 .dex-card.unknown { opacity: 0.55; }
 .dex-swatch { height: 26px; }
-.badges { display: flex; gap: 4px; margin-top: 2px; }
-.badges .badge { margin-left: 0; }
+/* 배지가 카드 폭에 다 안 들어가면 배지째 다음 줄로 넘긴다(줄이지 않아 한 글자씩 끊기던 것 막음) */
+.badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.badges .badge { margin-left: 0; white-space: nowrap; }
 .aquarium-host { border-radius: 8px; overflow: hidden; }
 
 #toasts {

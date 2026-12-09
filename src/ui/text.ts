@@ -181,7 +181,8 @@ const EVENT_TEXT: Record<LogType, (e: LogEvent, fish: FishRef | undefined) => st
     const where = e.zoneId !== undefined ? zoneName(e.zoneId) : undefined;
     return t(`${josa(where ?? '새 구역', '으로', '로')} 이사했어요`, `Moved to ${where ?? 'a new area'}`);
   },
-  crossroad: (e) => t(`${crossroadPrompt(e.choiceId, e.zoneId, e.other)} — 선택을 기다려요`, `${crossroadPrompt(e.choiceId, e.zoneId, e.other)} — waiting for your choice`),
+  // 일지엔 만난 일만 적는다(고른 뒤에도 남는 기록이라 「선택을 기다려요」를 붙이면 틀린 말이 됨). 대답 대기는 바다 위쪽 질문·카드가 보여 준다
+  crossroad: (e) => crossroadPrompt(e.choiceId, e.zoneId, e.other),
   choice: (e) => (e.result ? tx(e.result) : e.outcome ?? ''), // 옛 저장은 outcome에 한국어 문장
   forecastArrive: (e) => t(`예보대로 ${otherSpecies(e)} 무리가 나타났어요!`, `Just as forecast, the ${otherSpecies(e)} pack arrived!`),
   forecastPass: (e) => t(`${otherSpecies(e)} 무리가 지나갔어요. 무사히 버텼어요!`, `The ${otherSpecies(e)} pack passed by. Made it through safely!`),
