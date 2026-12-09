@@ -8,10 +8,24 @@ export const TANK_W = 320;
 export const TANK_H = 180;
 /** 모래 바닥이 시작하는 높이 */
 export const FLOOR_Y = 160;
+/**
+ * 그림을 좌우로 더 그려 두는 폭. 좌표는 그대로(0~TANK_W가 가운데 16:9)이고, 그림은 -ART_SIDE ~ TANK_W+ART_SIDE(420×180 = 21:9)까지 있다.
+ * 16:9보다 긴 폰(아이폰 19.5:9·갤럭시 20:9·21:9) 가로 화면에서 좌우가 검게 남지 않게 한다
+ */
+export const ART_SIDE = 50;
+const ART_W = TANK_W + ART_SIDE * 2;
+
+/** 구역 그림용 도화지: 좌표 0이 그림 왼쪽에서 ART_SIDE만큼 안쪽이라, 구역 그림 좌표(0~TANK_W)를 그대로 쓰면서 음수·TANK_W 너머(옆 여백)도 그린다 */
+class SeaCanvas extends PixelCanvas {
+  constructor() { super(ART_W, TANK_H); }
+  override set(x: number, y: number, color: number, alpha = 255): void { super.set(x + ART_SIDE, y, color, alpha); }
+  override filled(x: number, y: number): boolean { return super.filled(x + ART_SIDE, y); }
+}
 
 export interface TankArt {
+  /** 배경 그림(옆 여백 포함 폭 TANK_W + ART_SIDE*2). 좌표 0에 맞추려면 x = -ART_SIDE에 놓는다 */
   background: Texture;
-  /** 사진처럼 2D 캔버스에 그릴 때 쓰는 배경과 흔들리는 장식(첫 프레임) */
+  /** 사진처럼 2D 캔버스에 그릴 때 쓰는 배경과 흔들리는 장식(첫 프레임). 좌표 x는 캔버스에서 x + ART_SIDE */
   canvas: HTMLCanvasElement;
   swayCanvas: HTMLCanvasElement | null;
   /** 흔들리는 장식(해초 등) 2프레임. 없으면 null */
@@ -42,8 +56,8 @@ function drawWater(pc: PixelCanvas, top: number, bottom: number): void {
     const band = Math.floor(t * 8) / 8;
     const next = Math.min(1, band + 1 / 8);
     const local = (t - band) * 8;
-    for (let x = 0; x < TANK_W; x++) {
-      const pickNext = local > BAYER[y % 2][x % 2] + 0.25;
+    for (let x = -ART_SIDE; x < TANK_W + ART_SIDE; x++) { // 옆 여백까지(ART_SIDE가 짝수라 디더 무늬가 가운데와 이어짐)
+      const pickNext = local > BAYER[y % 2][(x + ART_SIDE) % 2] + 0.25;
       pc.set(x, y, mix(top, bottom, pickNext ? next : band));
     }
   }
@@ -51,7 +65,7 @@ function drawWater(pc: PixelCanvas, top: number, bottom: number): void {
 
 function drawSand(pc: PixelCanvas, rnd: () => number, color: number): void {
   for (let y = FLOOR_Y; y < TANK_H; y++) {
-    for (let x = 0; x < TANK_W; x++) {
+    for (let x = -ART_SIDE; x < TANK_W + ART_SIDE; x++) { // 옆 여백까지
       const wave = Math.round(Math.sin(x / 17) * 1.5);
       if (y < FLOOR_Y + wave) continue;
       const n = rnd();
@@ -95,12 +109,12 @@ function rock(pc: PixelCanvas, x: number, y: number, rx: number, ry: number, col
   pc.ellipse(x, y, rx, ry, (px, py) => (py < y - ry * 0.4 ? shade(color, 1.2) : (px * 3 + py) % 7 === 0 ? shade(color, 0.8) : color));
 }
 
-/** 절벽·협곡 벽: 한쪽 가장자리를 들쭉날쭉한 바위 벽으로 채운다 */
+/** 절벽·협곡 벽: 한쪽 가장자리를 들쭉날쭉한 바위 벽으로 채운다(옆 여백 쪽으로는 벽이 계속 이어진다) */
 function wall(pc: PixelCanvas, rnd: () => number, fromLeft: boolean, width: number, color: number): void {
   let w = width;
   for (let y = 0; y < TANK_H; y++) {
     if (y % 6 === 0) w = Math.max(8, width + Math.round((rnd() - 0.5) * 16));
-    for (let i = 0; i < w; i++) {
+    for (let i = -ART_SIDE; i < w; i++) {
       const x = fromLeft ? i : TANK_W - 1 - i;
       const edge = i > w - 3;
       pc.set(x, y, edge ? shade(color, 1.25) : (x * 5 + y * 3) % 11 === 0 ? shade(color, 0.75) : color);
@@ -128,6 +142,8 @@ interface ZonePainter {
   sand: number;
   /** 움직이지 않는 장식 */
   paint(pc: PixelCanvas, rnd: () => number): void;
+  /** 옆 여백(-ART_SIDE~0, TANK_W~TANK_W+ART_SIDE)의 장식. 가운데 그림이 그대로이게 난수는 따로 받는다 */
+  sides?(pc: PixelCanvas, rnd: () => number): void;
   /** 흔들리는 장식. frame 0·1 */
   sway?(pc: PixelCanvas, frame: number): void;
 }
@@ -142,11 +158,21 @@ const PAINTERS: Record<number, ZonePainter> = {
       for (let i = 0; i < 5; i++) brainCoral(pc, 30 + i * 62 + Math.round(rnd() * 12), 7 + Math.round(rnd() * 5), [0xc9a26b, 0x9bd17a, 0xe58f6b][i % 3]);
       anemone(pc, 160, 0xf7a6c8);
     },
+    sides: (pc, rnd) => {
+      const colors = [0xff9f43, 0xb46cff, 0xff6f91, 0xffd166];
+      [-38, -14, 334, 358].forEach((x, i) => branchCoral(pc, rnd, x, 12 + Math.round(rnd() * 16), colors[i]));
+      brainCoral(pc, -26, 6, 0x9bd17a);
+      brainCoral(pc, 346, 7, 0xc9a26b);
+    },
   },
   1: { // 열린 바다
     water: [0x5cc4ee, 0x1a5f96], sand: 0xd9c690,
     paint: (pc, rnd) => {
       for (let i = 0; i < 4; i++) rock(pc, 40 + i * 80 + Math.round(rnd() * 20), FLOOR_Y + 2, 6, 3, 0x8a8f7a);
+    },
+    sides: (pc) => {
+      rock(pc, -22, FLOOR_Y + 2, 6, 3, 0x8a8f7a);
+      rock(pc, 348, FLOOR_Y + 2, 5, 3, 0x8a8f7a);
     },
   },
   2: { // 해초숲
@@ -154,9 +180,15 @@ const PAINTERS: Record<number, ZonePainter> = {
     paint: (pc, rnd) => {
       for (let i = 0; i < 6; i++) rock(pc, 20 + i * 55 + Math.round(rnd() * 15), FLOOR_Y + 2, 7, 4, 0x6f7564);
     },
+    sides: (pc) => {
+      rock(pc, -30, FLOOR_Y + 2, 7, 4, 0x6f7564);
+      rock(pc, 352, FLOOR_Y + 2, 6, 4, 0x6f7564);
+    },
     sway: (pc, frame) => {
       const greens = [0x3e8e3a, 0x5aa83c, 0x2f7a3a];
-      for (let i = 0; i < 14; i++) kelp(pc, 8 + i * 23, 60 + ((i * 37) % 70), (frame + i) % 2, greens[i % 3]);
+      const mod = (a: number, n: number) => ((a % n) + n) % n; // 음수 번호(왼쪽 여백 해초)도 같은 무늬로
+      // i = 0~13은 가운데 해초(예전 그대로), -2·-1·14·15는 옆 여백 해초
+      for (let i = -2; i < 16; i++) kelp(pc, 8 + i * 23, 60 + mod(i * 37, 70), mod(frame + i, 2), greens[mod(i, 3)]);
     },
   },
   3: { // 암초 절벽
@@ -166,11 +198,19 @@ const PAINTERS: Record<number, ZonePainter> = {
       for (let i = 0; i < 5; i++) rock(pc, 110 + i * 45 + Math.round(rnd() * 15), FLOOR_Y + 1, 8, 5, 0x4a5462);
       for (let i = 0; i < 4; i++) brainCoral(pc, 130 + i * 50, 4, 0x7a6aa8);
     },
+    sides: (pc) => { // 왼쪽 여백은 벽이 이어지고, 오른쪽만 장식
+      rock(pc, 340, FLOOR_Y + 1, 8, 5, 0x4a5462);
+      brainCoral(pc, 362, 4, 0x7a6aa8);
+    },
   },
   4: { // 심해 평원
     water: [0x0d2547, 0x030a18], sand: 0x3a3c46,
     paint: (pc, rnd) => {
       for (let i = 0; i < 6; i++) rock(pc, 15 + i * 55 + Math.round(rnd() * 20), FLOOR_Y + 2, 4, 2, 0x2c2e38);
+    },
+    sides: (pc) => {
+      rock(pc, -28, FLOOR_Y + 2, 4, 2, 0x2c2e38);
+      rock(pc, 350, FLOOR_Y + 2, 4, 2, 0x2c2e38);
     },
   },
   5: { // 해저 협곡
@@ -190,17 +230,18 @@ export function tankArt(zoneId: number): TankArt {
   const hit = cache.get(zoneId);
   if (hit) return hit;
   const painter = PAINTERS[zoneId];
-  const pc = new PixelCanvas(TANK_W, TANK_H);
+  const pc = new SeaCanvas();
   drawWater(pc, painter.water[0], painter.water[1]);
   const rnd = seeded(zoneId + 1);
   painter.paint(pc, rnd);
+  painter.sides?.(pc, seeded(zoneId + 101)); // 옆 여백 장식은 따로 뽑아 가운데 그림이 예전과 같게
   drawSand(pc, rnd, painter.sand);
 
   let sway: [Texture, Texture] | null = null;
   let swayCanvas: HTMLCanvasElement | null = null;
   if (painter.sway) {
     const canvases = [0, 1].map((f) => {
-      const layer = new PixelCanvas(TANK_W, TANK_H);
+      const layer = new SeaCanvas();
       painter.sway!(layer, f);
       return layer.toCanvas();
     });

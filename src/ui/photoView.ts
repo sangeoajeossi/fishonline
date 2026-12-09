@@ -7,14 +7,14 @@ import type { ForecastKindId, LogEvent, LogType, Stage, VariantId } from '../sim
 import { getZone, isNightAt } from '../sim/zones';
 import { el, toast } from './overlay';
 import { eggCanvas, fishCanvas, type Outline } from './pixel/fishArt';
-import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
+import { ART_SIDE, FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 import { whaleCanvas } from './pixel/whaleArt';
 import { dayLabel, eventText } from './text';
 
 /** 사진 크기(점). 어항 배경의 가운데 아래쪽을 잘라 쓴다 */
 const PW = 128;
 const PH = 72;
-const SRC_X = (TANK_W - PW) / 2;
+const SRC_X = (TANK_W - PW) / 2 + ART_SIDE; // 배경 캔버스는 왼쪽에 옆 여백(ART_SIDE)이 있다
 const SRC_Y = TANK_H - PH;
 /** 사진 안에서 모래 바닥 높이 */
 const FLOOR = FLOOR_Y - SRC_Y;

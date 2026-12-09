@@ -12,7 +12,7 @@ import { isNightAt } from '../sim/zones';
 import { FishSprite, type Emote, type Rect } from './fishSprite';
 import { followTurnedScreen } from './fullscreen';
 import { eggTexture, fishFrames, swimsLow, type Outline } from './pixel/fishArt';
-import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
+import { ART_SIDE, FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 import { whaleTexture } from './pixel/whaleArt';
 import { mix } from './pixel/pixelCanvas';
 import { SchoolAnchor } from './schoolAnchor';
@@ -249,6 +249,7 @@ export class TankView {
     host.appendChild(this.app.canvas);
     followTurnedScreen(this.app); // 폰 전체화면에서 바다를 90° 돌려도 누른 물고기가 맞게
 
+    this.background.x = this.sway.x = -ART_SIDE; // 배경은 옆 여백까지 그려져 있어 그만큼 왼쪽에 놓는다
     this.whale.anchor.set(0.5);
     this.whale.visible = false;
     this.tank.addChild(this.extension, this.background, this.rays, this.sway, this.whale, this.eggLayer, this.fishLayer, this.particles, this.night, this.nightGlow, this.spectacleFx, this.border); // 구경거리(야광 등)는 빛이라 어둠 위에
@@ -257,9 +258,8 @@ export class TankView {
     this.selectMark.visible = false;
     this.overlay.addChild(this.selectMark);
     this.app.stage.addChild(this.tank, this.overlay);
-    for (let i = 0; i < PARTICLES; i++) this.drops.push({ x: Math.random() * TANK_W, y: Math.random() * TANK_H, v: 4 + Math.random() * 8 });
-
     this.layout();
+    for (let i = 0; i < PARTICLES; i++) this.drops.push({ x: this.randomSeaX(), y: Math.random() * TANK_H, v: 4 + Math.random() * 8 });
     // host 크기가 바뀌면(전체화면 ⛶ 등) 캔버스를 host 크기로 다시 맞추고 배율을 잡는다. Pixi의 resizeTo는 창 크기 변경만 따라가서 직접 부른다
     new ResizeObserver(() => requestAnimationFrame(() => { this.app.resize(); this.layout(); })).observe(host);
     this.app.ticker.add((t) => this.frame(t.deltaMS / 1000));
@@ -278,8 +278,36 @@ export class TankView {
     const w = width / this.scale, h = height / this.scale;
     this.view = { x: -(w - TANK_W) / 2, y: -(h - TANK_H), w, h };
     this.stretchOpenArea();
+    this.fitSwimWidth();
     this.drawExtension();
     this.drawNight(); // 보이는 영역이 바뀌면 어둠도 다시 덮는다
+  }
+
+  /** 화면에 보이는 바다 그림의 왼쪽·오른쪽 끝(점 좌표). 16:9보다 긴 화면은 옆 여백(ART_SIDE)까지, 그보다 더 길면 그림 끝까지 */
+  private seaSpan(): [number, number] {
+    return [Math.max(this.view.x, -ART_SIDE), Math.min(this.view.x + this.view.w, TANK_W + ART_SIDE)];
+  }
+
+  /** 보이는 바다 폭 안의 아무 x(거품·플랑크톤이 옆 여백에도 떠다니게) */
+  private randomSeaX(): number {
+    const [left, right] = this.seaSpan();
+    return left + Math.random() * (right - left);
+  }
+
+  /**
+   * 헤엄칠 영역의 좌우를 보이는 바다 폭에 맞춘다(긴 화면은 옆 여백까지 헤엄침, 16:9면 예전처럼 가운데만 — 안 보이는 곳으로 나가지 않게).
+   * 바위벽이 있는 쪽은 벽 앞까지. 물고기·무리 중심이 같은 영역 객체를 보므로 값만 바꾼다
+   */
+  private fitSwimWidth(): void {
+    if (this.zoneId < 0) return;
+    const art = tankArt(this.zoneId);
+    const [left, right] = this.seaSpan();
+    const x = art.wallLeft > 0 ? EDGE + art.wallLeft : Math.round(left) + EDGE;
+    const end = art.wallRight > 0 ? TANK_W - EDGE - art.wallRight : Math.round(right) - EDGE;
+    for (const area of [this.openArea, this.lowArea]) {
+      area.x = x;
+      area.w = end - x;
+    }
   }
 
   /** 어디서나 헤엄치는 종의 영역을 위로 이어 칠한 물까지 넓힌다(바닥 쪽 끝은 그대로). 물고기·무리 중심이 같은 영역 객체를 보므로 값만 바꾼다 */
@@ -296,7 +324,8 @@ export class TankView {
     if (this.zoneId < 0) return;
     const art = tankArt(this.zoneId);
     const v = this.view;
-    if (v.y < 0) g.rect(v.x, v.y, v.w, -v.y + 1).fill(art.waterTop);
+    const [left, right] = this.seaSpan(); // 그림이 있는 폭만(그 밖은 검게 둔다)
+    if (v.y < 0) g.rect(left, v.y, right - left, -v.y + 1).fill(art.waterTop);
     // 옆으로 넓은 화면에서 좌우가 남는 건 그대로 둔다(억지로 칠하면 모래·물 무늬가 끊겨 더 어색함)
   }
 
@@ -439,11 +468,10 @@ export class TankView {
   private changeZone(zoneId: number): void {
     this.zoneId = zoneId;
     const art = tankArt(zoneId);
-    const x = EDGE + art.wallLeft;
-    const w = TANK_W - x - EDGE - art.wallRight;
-    this.openArea = { x, y: 16, w, h: FLOOR_Y - 36 };
-    this.lowArea = { x, y: FLOOR_Y - 46, w, h: 38 };
+    this.openArea = { x: 0, y: 16, w: TANK_W, h: FLOOR_Y - 36 };
+    this.lowArea = { x: 0, y: FLOOR_Y - 46, w: TANK_W, h: 38 };
     this.stretchOpenArea(); // 위로 이어 칠한 물까지 헤엄치게
+    this.fitSwimWidth(); // 좌우는 보이는 바다 폭(바위벽 앞까지)
     this.background.texture = art.background;
     this.drawExtension(); // 새 구역의 물빛·모래로 위아래를 다시 칠한다
     this.sway.visible = art.sway !== null;
@@ -552,12 +580,12 @@ export class TankView {
     }
     // 발광 플랑크톤
     const count = deep ? NIGHT_SPECKS.deep : NIGHT_SPECKS.shallow;
-    while (this.specks.length < count) this.specks.push({ x: Math.random() * TANK_W, y: v.y + Math.random() * (FLOOR_Y - v.y), p: Math.random() * 7 });
+    while (this.specks.length < count) this.specks.push({ x: this.randomSeaX(), y: v.y + Math.random() * (FLOOR_Y - v.y), p: Math.random() * 7 });
     this.specks.length = count;
     for (const sp of this.specks) {
       sp.x += Math.sin(this.time * 0.4 + sp.p) * dt * 2;
       sp.y -= dt * 0.8;
-      if (sp.y < v.y) { sp.y = FLOOR_Y - 4; sp.x = Math.random() * TANK_W; }
+      if (sp.y < v.y) { sp.y = FLOOR_Y - 4; sp.x = this.randomSeaX(); }
       const a = Math.max(0, Math.sin(this.time * 0.9 + sp.p)) ** 2;
       if (a < 0.05) continue;
       g.rect(Math.round(sp.x), Math.round(sp.y), 1, 1).fill({ color: 0x8ff7ff, alpha: a * 0.9 });
@@ -593,9 +621,10 @@ export class TankView {
 
   /** 고래상어가 어항 왼쪽 밖에서 오른쪽 밖으로 천천히 지나가기를 되풀이한다 */
   private moveWhale(): void {
-    const span = TANK_W + this.whale.width * 2;
+    const [left, right] = this.seaSpan(); // 보이는 바다 왼쪽 밖에서 오른쪽 밖까지
+    const span = right - left + this.whale.width * 2;
     const t = (this.time % WHALE_CROSS_SEC) / WHALE_CROSS_SEC;
-    this.whale.position.set(Math.round(-this.whale.width + t * span), Math.round(58 + Math.sin(this.time * 0.5) * 6));
+    this.whale.position.set(Math.round(left - this.whale.width + t * span), Math.round(58 + Math.sin(this.time * 0.5) * 6));
   }
 
   /** 얕은 바다는 올라가는 거품, 깊은 바다는 천천히 내려오는 바다눈. 대번식·야광 중엔 점이 그 색으로 빛난다 */
@@ -609,15 +638,16 @@ export class TankView {
     const kind = this.spectacle;
     if (kind !== 'bloom' && kind !== 'glow') return;
     if (this.motes.length === 0) {
-      for (let i = 0; i < SPECTACLE_MOTES; i++) this.motes.push({ x: Math.random() * TANK_W, y: Math.random() * FLOOR_Y, v: 2 + Math.random() * 4, p: Math.random() * 6 });
+      for (let i = 0; i < SPECTACLE_MOTES; i++) this.motes.push({ x: this.randomSeaX(), y: Math.random() * FLOOR_Y, v: 2 + Math.random() * 4, p: Math.random() * 6 });
     }
     if (kind === 'bloom') {
       const dim = this.phase === 'night' ? 0.5 : 1; // 대번식은 빛나는 게 아니라서, 어둠 위에 그려도 밤엔 옅게
-      g.rect(0, 0, TANK_W, FLOOR_Y).fill({ color: 0x9be37a, alpha: (0.12 + Math.sin(this.time * 0.8) * 0.03) * dim });
+      const [left, right] = this.seaSpan(); // 안개는 보이는 바다 폭 전체에
+      g.rect(left, 0, right - left, FLOOR_Y).fill({ color: 0x9be37a, alpha: (0.12 + Math.sin(this.time * 0.8) * 0.03) * dim });
       for (const m of this.motes) {
         m.x += Math.sin(this.time * 0.7 + m.p) * dt * 3;
         m.y += m.v * 0.3 * dt;
-        if (m.y > FLOOR_Y) { m.y = 0; m.x = Math.random() * TANK_W; }
+        if (m.y > FLOOR_Y) { m.y = 0; m.x = this.randomSeaX(); }
         g.rect(Math.round(m.x), Math.round(m.y), 2, 2).fill({ color: m.p > 3 ? 0xd8ff9a : 0x8fe36a, alpha: 0.75 * dim });
       }
       return;
@@ -641,11 +671,11 @@ export class TankView {
     for (const d of this.drops) {
       if (kind === 'bubbles') {
         d.y -= d.v * dt;
-        if (d.y < 0) { d.y = FLOOR_Y; d.x = Math.random() * TANK_W; }
+        if (d.y < 0) { d.y = FLOOR_Y; d.x = this.randomSeaX(); }
         g.rect(Math.round(d.x + Math.sin(this.time * 2 + d.v) * 1), Math.round(d.y), 1, 1).fill(tint ?? { color: 0xdff6ff, alpha: 0.7 });
       } else {
         d.y += d.v * 0.25 * dt;
-        if (d.y > FLOOR_Y) { d.y = 0; d.x = Math.random() * TANK_W; }
+        if (d.y > FLOOR_Y) { d.y = 0; d.x = this.randomSeaX(); }
         g.rect(Math.round(d.x), Math.round(d.y), 1, 1).fill(tint ?? { color: 0xc8d6e8, alpha: 0.45 });
       }
     }
@@ -656,7 +686,7 @@ export class TankView {
     const g = this.rays;
     g.clear();
     if (!on) return;
-    for (let i = 0; i < 4; i++) {
+    for (let i = -1; i < 5; i++) { // 0~3은 가운데, -1·4는 옆 여백(긴 화면에서만 보임)
       const x = 30 + i * 80 + Math.round(Math.sin(this.time * 0.3 + i) * 12);
       g.poly([x, 0, x + 14, 0, x + 54, FLOOR_Y, x + 32, FLOOR_Y]).fill({ color: 0xffffff, alpha: this.phase === 'day' ? 0.06 : 0.03 }); // 해질녘·새벽엔 옅게
     }

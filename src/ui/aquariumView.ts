@@ -6,7 +6,7 @@ import { FishSprite, type Rect } from './fishSprite';
 import { followTurnedScreen } from './fullscreen';
 import { decorArt } from './pixel/decorArt';
 import { fishFrames, swimsLow } from './pixel/fishArt';
-import { FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
+import { ART_SIDE, FLOOR_Y, TANK_H, TANK_W, tankArt } from './pixel/tankArt';
 
 /** 수조 픽셀 배율 */
 const SCALE = 2;
@@ -51,7 +51,9 @@ export class AquariumView {
 
     const tank = new Container();
     tank.scale.set(SCALE);
-    tank.addChild(new Sprite(tankArt(AQUARIUM_ZONE).background));
+    const bg = new Sprite(tankArt(AQUARIUM_ZONE).background);
+    bg.x = -ART_SIDE; // 배경의 옆 여백은 수조 밖(수조 캔버스는 가운데 TANK_W만 보임)
+    tank.addChild(bg);
     for (const id of contents.decor) {
       const art = decorArt(id);
       if (!art) continue;
