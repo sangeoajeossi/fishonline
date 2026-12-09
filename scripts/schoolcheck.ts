@@ -6,7 +6,7 @@ function run(join: boolean): Record<string, number> {
   const out: Record<string, number> = { alive: 0, offered: 0, schoolJoin: 0, schoolLeft: 0, schoolSaved: 0 };
   for (let t = 0; t < 150; t++) {
     const world = createWorld(3000 + t);
-    const egg = addPlayerEgg(world, 'sardine');
+    const egg = addPlayerEgg(world, 'sardine', world.tick);
     for (let i = 0; i < 120; i++) {
       stepWorld(world);
       const fish = world.fish.find((f) => f.id === egg.id);

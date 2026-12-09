@@ -1,7 +1,8 @@
-// "자리를 비운 동안" 요약 창의 내용을 만든다: 내레이션 한 줄, 다른 유저 소식, 예보, 물고기별 사건 사진(앨범에 담기 버튼), 일생 카드, 기다리는 갈림길.
+// "자리를 비운 동안" 요약 창의 내용을 만든다: 그림일기 머리줄·내레이션 한 줄, 다른 유저 소식, 예보, 물고기별 사건 사진(「~했다」 일기 문장, 앨범에 담기 버튼), 일생 카드, 기다리는 갈림길.
 import type { GameSession } from '../game/session';
 import { isEgg } from '../sim/body';
 import type { Digest, FishDigest } from '../sim/digest';
+import type { LogEvent } from '../sim/types';
 import { speciesName } from '../sim/species';
 import { noticedForecasts } from '../sim/forecasts';
 import { forecastClass } from './forecastBanner';
@@ -9,7 +10,9 @@ import { buildLifeCard } from './lifeCardView';
 import { narrate } from './narration';
 import { t } from '../i18n';
 import { el } from './overlay';
-import { buildPhotoCard, pinButton, type PhotoSubject } from './photoView';
+import { buildPhoto, pinButton, type PhotoSubject } from './photoView';
+import { diaryText } from './diary';
+import { zoneName } from '../sim/zones';
 import { dayLabel, findFishRef, forecastDueTick, forecastText, pendingPrompt } from './text';
 
 /** 덧붙인 기능이 요약 창에 끼워 넣을 칸(지켜보는 물고기 소식·마중 등). 없으면 null */
@@ -25,6 +28,8 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
   const world = session.state;
   const root = el('div', 'digest');
   const hours = digest.toTick - digest.fromTick;
+  // 그림일기 머리줄: 오늘 날짜(바다 시각)와 사는 곳
+  root.append(el('div', 'diary-head', t(`📖 ${dayLabel(digest.toTick)} · ${zoneName(world.zoneId)}`, `📖 ${dayLabel(digest.toTick)} · ${zoneName(world.zoneId)}`)));
   root.append(el('p', 'narration', narrate(world, digest)));
   root.append(el('p', 'muted', t(
     `${dayLabel(digest.fromTick)} → ${dayLabel(digest.toTick)} (${hours}시간)`,
@@ -64,6 +69,16 @@ export function buildDigestContent(session: GameSession, digest: Digest, news: s
   return root;
 }
 
+/** 그림일기 한 칸: 사진 + 시각 + 「~했다」 일기 문장(+ 앨범에 담기). 바다 소식·앨범의 사진 카드(photoView.ts의 buildPhotoCard)와 문장만 다르다 */
+function diaryCard(e: LogEvent, me: PhotoSubject, footer: HTMLElement): HTMLElement {
+  const card = el('div', `photo-card diary-card ${e.type}`);
+  card.append(buildPhoto(e, me));
+  const cap = el('div', 'photo-cap diary-line');
+  cap.append(el('span', 'time', dayLabel(e.tick)), document.createTextNode(` ${diaryText(e, me)}`));
+  card.append(cap, footer);
+  return card;
+}
+
 function fishBlock(session: GameSession, fd: FishDigest): HTMLElement {
   const world = session.state;
   const ref: PhotoSubject | undefined = findFishRef(world, fd.fishId) ?? world.lifeCards.find((c) => c.fishId === fd.fishId);
@@ -75,7 +90,7 @@ function fishBlock(session: GameSession, fd: FishDigest): HTMLElement {
   // 중요한 사건은 사진으로
   if (ref) {
     const grid = el('div', 'photo-grid');
-    for (const e of fd.highlights) grid.append(buildPhotoCard(e, ref, pinButton(session, e)));
+    for (const e of fd.highlights) grid.append(diaryCard(e, ref, pinButton(session, e)));
     block.append(grid);
   }
 

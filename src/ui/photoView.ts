@@ -333,7 +333,7 @@ const SCENES: Record<LogType, (s: Scene) => void> = {
   dangerNear: nearby, laidEgg, moved: solo, crossroad: question, choice, forecastArrive: packArrives, forecastPass: packLeaves,
   schoolJoin: school, schoolLeft: leftSchool, schoolSaved: school,
   trait: grew, buddyJoin: together, buddyDay: together, buddyLeft: buddyGone, aftermath: otherOnly, spectacle,
-  lesson: grew, found,
+  lesson: grew, found, play: together,
 };
 
 /** 사건을 사진 한 컷으로 그린다 */

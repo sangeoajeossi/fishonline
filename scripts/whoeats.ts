@@ -11,7 +11,7 @@ for (let t = 0; t < 20; t++) {
   const fitting = ZONES.filter((z) => fitsZone(sp.depth, z));
   const world = createWorld(1000 + t);
   moveToZone(world, fitting[t % fitting.length].id);
-  addPlayerEgg(world, sp.id);
+  addPlayerEgg(world, sp.id, world.tick);
   for (let i = 0; i < 120; i++) stepWorld(world);
   for (const e of world.events) {
     if (e.type !== 'eaten') continue;

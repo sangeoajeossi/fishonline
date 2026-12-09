@@ -23,6 +23,8 @@ export const SPECIES: readonly SpeciesDef[] = [
   // 돌돔: 얕은 바다 바위 둘레에 살며 조개·성게를 깨 먹는다(잡식). 보름달물해파리: 떼 지어 떠다니며 플랑크톤을 먹는다
   { id: 'knifejaw', name: { ko: '돌돔', en: 'Barred Knifejaw' }, depth: 'shallow', range: 'resident', schooling: false, diet: 'omnivore', active: 'day', adultSize: 60, growthRate: 1.3, hideSkill: 0.6, speed: 0.5, rarity: 'uncommon', color: 0x5c646c, npcCount: 2 },
   { id: 'moonjelly', name: { ko: '보름달물해파리', en: 'Moon Jellyfish' }, depth: 'both', range: 'roamer', schooling: true, diet: 'plankton', active: 'day', adultSize: 30, growthRate: 1.8, hideSkill: 0.3, speed: 0.1, rarity: 'common', color: 0xa8c4e4, npcCount: 3 },
+  // 과자물고기: 상상 속 희귀종. 얕은 바다에서 낮에 플랑크톤(과자 부스러기 같은)을 먹고 사냥은 안 한다. 자랄수록 쿠키가 구워지고 다 크면 초코 꼬리(그림: 시안/성장단계/draw.cjs)
+  { id: 'cookiefish', name: { ko: '과자물고기', en: 'Cookie Fish' }, depth: 'shallow', range: 'resident', schooling: false, diet: 'plankton', active: 'day', adultSize: 25, growthRate: 1.5, hideSkill: 0.5, speed: 0.45, rarity: 'rare', color: 0xe4a656, npcCount: 1 },
   { id: 'shark', name: { ko: '청상아리', en: 'Shortfin Mako' }, depth: 'both', range: 'roamer', schooling: false, diet: 'predator', active: 'night', adultSize: 300, growthRate: 0.8, hideSkill: 0.0, speed: 0.9, rarity: 'rare', color: 0x5e6f7d, npcCount: 1 },
 ];
 

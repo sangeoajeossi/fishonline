@@ -16,6 +16,9 @@ const TOAST_TYPES: ReadonlySet<LogType> = new Set([
   'trait', 'buddyJoin', 'buddyLeft', 'aftermath', 'spectacle', 'lesson', 'found',
 ]);
 
+/** 바다 소식엔 안 보이고 「자리를 비운 동안」 그림일기에서만 보이는 사건(놀이) */
+const DIARY_ONLY_TYPES: ReadonlySet<LogType> = new Set(['play']);
+
 /** 소식 한 줄: 같은 시각에 같은 문장인 사건(무리가 지나감 등 물고기마다 하나씩 남는 것)은 이름만 모아 한 줄로 */
 interface NewsLine {
   tick: number;
@@ -117,7 +120,8 @@ export class NewsFeed {
   /** 기본 탭: 내 물고기 사건을 최신순으로(같은 시각·같은 문장은 한 줄로 묶음) */
   private renderOwn(): void {
     const world = this.session.state;
-    const lines = groupEvents(world, world.events.slice(-SCAN_EVENTS)).slice(-MAX_ROWS).reverse();
+    const shown = world.events.slice(-SCAN_EVENTS).filter((e) => !DIARY_ONLY_TYPES.has(e.type)); // 놀이는 그림일기에서만
+    const lines = groupEvents(world, shown).slice(-MAX_ROWS).reverse();
     for (const line of lines) {
       const row = el('div', `news-row ${line.type}`);
       const who = namesLabel(line.names);

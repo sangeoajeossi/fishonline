@@ -146,6 +146,14 @@ const AFTERMATH: Record<NonNullable<LogEvent['news']>, (who: string, by: string)
   moved: (who) => t(`${josa(who, '은', '는')} 먼 바다로 떠났대요`, `${who} left for the open sea`),
 };
 
+// 놀이별 짧은 문장(앨범 사진 밑 등 「~했어요」 말투). 그림일기 문장은 ui/diary.ts
+const PLAY_TEXT: Record<string, (who: string) => string> = {
+  hide: (who) => t(`${josa(who, '과', '와')} 숨바꼭질을 했어요`, `Played hide-and-seek with ${who}`),
+  swim: (who) => t(`${josa(who, '과', '와')} 나란히 헤엄쳤어요`, `Swam side by side with ${who}`),
+  bubbles: (who) => t(`${josa(who, '과', '와')} 거품을 불며 놀았어요`, `Blew bubbles with ${who}`),
+  nap: (who) => t(`${who} 곁에서 낮잠을 잤어요`, `Napped beside ${who}`),
+};
+
 // 사건 종류별 문장
 const EVENT_TEXT: Record<LogType, (e: LogEvent, fish: FishRef | undefined) => string> = {
   hatch: (e, fish) => {
@@ -219,6 +227,7 @@ const EVENT_TEXT: Record<LogType, (e: LogEvent, fish: FishRef | undefined) => st
     const tr = getTreasure(e.outcome ?? '');
     return t(`${tr ? `${tr.icon} ${josa(tr.name, '을', '를')}` : '무언가를'} 주워 왔어요`, `Brought back ${tr ? `${tr.icon} ${tr.name}` : 'something'}`);
   },
+  play: (e) => (PLAY_TEXT[e.outcome ?? ''] ?? PLAY_TEXT.swim)(otherSpecies(e)),
 };
 
 /** 영어 서수: 2 → '2nd' */

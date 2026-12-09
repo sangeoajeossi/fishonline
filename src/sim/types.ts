@@ -277,7 +277,8 @@ export type LogType =
   | 'aftermath'
   | 'spectacle'
   | 'lesson'
-  | 'found';
+  | 'found'
+  | 'play';
 
 export interface LogEvent {
   tick: number;
@@ -296,7 +297,7 @@ export interface LogEvent {
   choiceId?: string;
   /** 갈림길에서 과감한 쪽을 골랐는지(선택 사진에서 소품 쪽에 다가간 모습으로 그림). 옛 로그엔 없음 */
   bold?: boolean;
-  /** 배운 과목 id(lesson), 주운 보물 id(found), 생긴 버릇 id(trait). 언어 기능 전 저장에선 갈림길 결과·무리를 떠난 이유 문장(한국어)·버릇 이름도 여기 */
+  /** 배운 과목 id(lesson), 주운 보물 id(found), 생긴 버릇 id(trait), 한 놀이 id(play — sim/plays.ts의 PLAYS). 언어 기능 전 저장에선 갈림길 결과·무리를 떠난 이유 문장(한국어)·버릇 이름도 여기 */
   outcome?: string;
   /** 갈림길 결과 문장, 무리를 떠난 이유 문장(두 언어 — 언어를 바꾸면 지난 기록도 바뀐다) */
   result?: Msg;

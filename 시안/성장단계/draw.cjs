@@ -1,4 +1,4 @@
-// 물고기 19종의 성장 4단계(치어·유아기·성장기·성체)를 픽셀로 그린다.
+// 물고기 20종의 성장 4단계(치어·유아기·성장기·성체)를 픽셀로 그린다.
 // 시안: 종마다 4단계를 물색 배경에 4배 확대해 PNG 한 장으로 저장한다.
 // 게임용(--game): 종·단계마다 원본 크기·투명 배경 PNG를 헤엄 2프레임(가로로 붙임)으로 저장한다.
 // 사용: node draw.cjs <시안 출력 폴더> [--game <게임 그림 폴더>]
@@ -113,6 +113,71 @@ function genericFish(cx, cy, o, tg) {
 
 // ---------- 종별 4단계 ----------
 const K = [0.4, 0.55, 0.75, 1]; // 단계별 크기 배율(기본)
+
+// ---------- 과자물고기(초코칩 쿠키) 도우미 ----------
+/** fill과 같지만 f가 null을 돌려주면 그 칸은 비워 둔다(한입 베어 문 자국) */
+function fillIf(p, f) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) {
+    if (!inside(p, x + 0.5, y + 0.5)) continue;
+    const c = f(x, y);
+    if (c != null) put(x, y, c);
+  }
+}
+let BT = -1; // 지금 그리는 몸의 tag — 장식은 몸 위에만 얹는다
+/** 몸(꼬리·지느러미 포함) 위에만 칠하는 점 */
+function deco(x, y, c) {
+  x = Math.round(x); y = Math.round(y);
+  if (x < 0 || y < 0 || x >= W || y >= HC) return;
+  const t = tag[y * W + x];
+  if (t === BT || t === BT + 1) put(x, y, c, 1);
+}
+/** 몸 칸마다 f(x, y, nx, ny) — nx·ny는 몸 중심 기준 -1~1 */
+function eachBody(cx, cy, rx, ry, f) {
+  for (let y = Math.floor(cy - ry * 1.8); y <= cy + ry * 1.8; y++) for (let x = Math.floor(cx - rx * 2.4); x <= cx + rx * 1.3; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= HC || tag[y * W + x] !== BT) continue;
+    f(x, y, (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry);
+  }
+}
+const hash = (x, y) => ((Math.round(x) * 73856093) ^ (Math.round(y) * 19349663)) >>> 0;
+
+/**
+ * 과자 몸 물고기. genericFish와 같은 순서(꼬리 > 지느러미 > 몸 > 외곽선 > 장식 > 눈)에
+ * bump(가장자리 오돌토돌), cut(베어 문 자리), gloss(반질반질), after(몸 위 장식), extra(몸 밖 부스러기), 볼터치를 더했다
+ */
+function cookieFish(cx, cy, o, tg) {
+  ALPHA = 1; BT = tg; T = tg;
+  tail(cx - o.rx * 0.85, cy, o.tailSize, o.tailCol, o.fork);
+  if (o.fins) o.fins(cx, cy, o.rx, o.ry);
+  let poly = fishShape(cx, cy, o.rx, o.ry, o.snout ?? 0.75, o.belly ?? 0.92);
+  if (o.bump) poly = poly.map(([x, y], i) => {
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
+    const n = (Math.sin(i * 2.7) * 0.6 + Math.sin(i * 6.3 + 1) * 0.4) * o.bump;
+    return [x + (dx / d) * n, y + (dy / d) * n];
+  });
+  const sf = shade(cx, cy, o.rx, o.ry, o.bodyCol);
+  fillIf(poly, (x, y) => (o.cut && o.cut(x + 0.5, y + 0.5) ? null : sf(x, y)));
+  if (o.gloss) hilite(cx, cy, o.rx, o.ry);
+  outline(tg);
+  T = tg + 1;
+  if (o.after) o.after(cx, cy, o.rx, o.ry);
+  const ex = cx + o.rx * 0.6, ey = cy - o.ry * 0.25;
+  eye(ex, ey, o.eyeSize, o.iris);
+  if (o.eyeSize >= 4) {
+    mouth(Math.round(cx + o.rx * 0.96), Math.round(cy + Math.max(1, o.ry * 0.25)));
+    // 볼터치
+    const by = Math.round(ey + (o.eyeSize === 5 ? 3 : 2)), bx = Math.round(ex - 1);
+    deco(bx, by, 0xff8fa8); deco(bx - 1, by, 0xff8fa8);
+  }
+  if (o.extra) { T = tg + 2; o.extra(cx, cy, o.rx, o.ry); }
+  ALPHA = 1;
+}
+/** 몸 밖 부스러기 한 알(위는 과자색, 아래는 그늘) */
+function crumb(x, y, c, big) {
+  put(x, y, c, 1); put(x, y + 1, sh(c, 0.62), 1);
+  if (big) { put(x + 1, y, mix(c, 0xffffff, 0.2), 1); put(x + 1, y + 1, sh(c, 0.62), 1); }
+}
 
 const SPECIES = {
   '01_흰동가리': {
@@ -805,6 +870,79 @@ const SPECIES = {
       ALPHA = 1;
     },
   },
+  // A: 굽는 중 → 다 구워짐 → 한입 베어 물림 → 초코 퐁당 + 화이트초코 드리즐 + 부스러기
+  '20_과자물고기': {
+    cell: [52, 34], bg: [0x6fd0f0, 0x2f8abf],
+    draw(cx, cy, s, tg) {
+      const k = [0.42, 0.6, 0.8, 1][s];
+      const rx = 14 * k, ry = 9.4 * k;
+      const dough = [0xf6e2bd, 0xeec68a, 0xe6ae62, 0xe4a656][s];
+      const rim = sh(dough, 0.8);
+      const choco = 0x4a2614, chocoHi = 0x8a5634, white = 0xfff3dc;
+      // 초코칩 자리(nx, ny) — 자랄수록 늘어난다
+      const chips = [
+        [[0.15, -0.05], [-0.35, 0.25]],
+        [[0.2, -0.25], [-0.2, 0.25], [-0.55, -0.2]],
+        [[0.25, 0.3], [-0.15, 0.1], [-0.6, -0.15], [0.35, -0.25], [-0.45, 0.5]],
+        [[0.2, 0.3], [-0.15, -0.1], [-0.5, 0.25], [0.15, -0.35], [-0.3, 0.6], [-0.7, -0.05], [0.4, -0.05]],
+      ][s];
+      // 등 위쪽을 한입 베어 문 자리(성장기부터)
+      // 등 윗선의 높이(fishShape와 같은 식) 위에 작은 원 세 개를 걸쳐 "앙" 문 반달 자국 세 개
+      const topAt = (u) => ry * Math.sqrt(1 - u * u) * (u < 0 ? 1 + u * 0.45 : 1);
+      const br = ry * 0.3;
+      const bite = s >= 2 ? [-0.5, -0.24, 0.02].map((u) => [cx + u * rx, cy - topAt(u) + br * 0.15, br]) : [];
+      const tailX = cx - rx * 0.85, ts = 10 * k;
+      cookieFish(cx, cy, {
+        rx, ry, tailSize: ts, fork: false, snout: 0.78, eyeSize: [3, 4, 4, 5][s], iris: 0x3a2214,
+        bump: s === 0 ? 0 : 0.45, gloss: s === 0, // 반죽일 땐 반질, 구워지면 오돌토돌
+        tailCol: sh(dough, 0.86),
+        cut: (x, y) => bite.some(([bx, by, r]) => Math.hypot(x - bx, (y - by) * 1.1) < r + Math.sin(x * 2.6) * 0.35),
+        bodyCol: (nx, ny, x, y) => {
+          if (s > 0 && nx * nx + ny * ny > 0.68) return rim; // 노릇하게 구운 가장자리
+          if (s > 0 && hash(x, y) % 9 === 0) return sh(dough, 0.88); // 구운 결
+          return dough;
+        },
+        fins: s === 0 ? null : (x, y, rx2, ry2) => {
+          finPoly([...bez([x - rx2 * 0.15, y + ry2 * 0.75], [x - rx2 * 0.35, y + ry2 * 1.45], [x + rx2 * 0.3, y + ry2 * 0.85])], rim);
+        },
+        after: (x0, y0, rx2, ry2) => {
+          // 베어 문 자리 둘레는 속살(밝은 반죽)이 드러나 보이게
+          eachBody(x0, y0, rx2, ry2, (x, y) => {
+            if (bite.some(([bx, by, r]) => Math.hypot(x + 0.5 - bx, (y + 0.5 - by) * 1.1) < r + 1.6)) deco(x, y, hash(x, y) % 4 === 0 ? sh(dough, 0.85) : mix(dough, 0xfff3d8, 0.45));
+          });
+          if (s === 3) {
+            // 꼬리 끝을 초콜릿에 퐁당 — 흘러내린 방울 모양 경계
+            eachBody(x0, y0, rx2, ry2, (x, y, nx) => {
+              if (nx > -0.9) return;
+              const edge = tailX - ts * 0.48 + (Math.round(y) % 3 === 0 ? 2 : Math.round(y) % 3 === 1 ? 1 : 0);
+              if (x < edge - 1) deco(x, y, (x + y) % 5 === 0 ? chocoHi : choco);
+              else if (x < edge) deco(x, y, chocoHi);
+            });
+          }
+          for (const [j, [px, py]] of chips.entries()) {
+            const X = Math.round(x0 + px * rx2), Y = Math.round(y0 + py * ry2);
+            if (s === 0) { deco(X, Y, choco); continue; }
+            // 다 크면 칩 사이사이 알록달록 캔디 초콜릿(흰 반짝이 한 점)
+            const candy = s === 3 && j % 2 === 1 ? [0xff4a5a, 0x3fa8ff, 0xffd02e, 0x5fd06a][(j >> 1) % 4] : 0;
+            if (candy) { deco(X - 1, Y, 0xffffff); deco(X, Y, candy); deco(X + 1, Y, candy); deco(X - 1, Y + 1, candy); deco(X, Y + 1, candy); deco(X + 1, Y + 1, sh(candy, 0.7)); continue; }
+            if (s === 3) { deco(X - 1, Y, chocoHi); deco(X, Y, choco); deco(X + 1, Y, choco); deco(X - 1, Y + 1, choco); deco(X, Y + 1, choco); deco(X + 1, Y + 1, choco); deco(X, Y - 1, choco); continue; }
+            deco(X, Y, chocoHi); deco(X + 1, Y, choco); deco(X, Y + 1, choco); deco(X + 1, Y + 1, choco);
+            if (s >= 2) deco(X - 1, Y + 1, choco);
+          }
+          if (s === 3) {
+            // 설탕 결정 몇 알
+            for (const [px, py] of [[-0.3, -0.45], [0.15, -0.5], [-0.65, 0.05], [0.1, 0.25]]) deco(x0 + px * rx2, y0 + py * ry2, white);
+          }
+        },
+        extra: s < 2 ? null : () => {
+          // 베어 문 자리에서 떨어지는 부스러기, 꼬리 뒤로 흩어진 부스러기
+          crumb(Math.round(cx - rx * 0.4), Math.round(cy - ry * 1.4), dough, s === 3);
+          crumb(Math.round(tailX - ts - 2), Math.round(cy + ry * 0.55), dough, false);
+          if (s === 3) { crumb(Math.round(tailX - ts - 5), Math.round(cy - ry * 0.2), dough, true); crumb(Math.round(cx - rx * 0.05), Math.round(cy - ry * 1.6), dough, false); }
+        },
+      }, tg);
+    },
+  },
 };
 
 // ---------- PNG ----------
@@ -833,6 +971,7 @@ const GAME = {
   '09_개복치': ['sunfish', 'tail'], '10_곰치': ['moray', 'tail'], '11_참다랑어': ['tuna', 'tail'], '12_청상아리': ['shark', 'tail'],
   '13_대왕쥐가오리': ['manta', 'flap'], '14_넙치': ['flounder', 'tail'], '15_붕장어': ['conger', 'tail'], '16_조피볼락': ['rockfish', 'tail'], '17_살오징어': ['squid', 'tail'],
   '18_돌돔': ['knifejaw', 'tail'], '19_보름달물해파리': ['moonjelly', 'bottom'],
+  '20_과자물고기': ['cookiefish', 'tail'],
 };
 
 /** 지금 도화지에서 칠해진 부분만 1칸 여백을 두고 잘라 낸다 */

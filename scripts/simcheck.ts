@@ -15,7 +15,7 @@ for (let t = 0; t < TRIALS; t++) {
   const fitting = ZONES.filter((z) => fitsZone(sp.depth, z));
   const world = createWorld(1000 + t);
   moveToZone(world, fitting[t % fitting.length].id);
-  addPlayerEgg(world, sp.id);
+  addPlayerEgg(world, sp.id, world.tick);
   const adultTick = new Map<number, number>();
   for (let i = 0; i < DAYS * 24; i++) {
     stepWorld(world);

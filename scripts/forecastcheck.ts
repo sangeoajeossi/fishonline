@@ -3,7 +3,7 @@ import { stepWorld } from '../src/sim/simulation';
 import { addPlayerEgg, createWorld } from '../src/sim/world';
 
 const world = createWorld(42);
-addPlayerEgg(world, 'sardine');
+addPlayerEgg(world, 'sardine', world.tick);
 const seen = new Set<number>();
 let packTicks = 0, packOutside = 0;
 for (let i = 0; i < 24 * 5; i++) {

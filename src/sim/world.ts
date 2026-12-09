@@ -61,7 +61,7 @@ export function rollEggSpecies(world: World): string {
  * 유저 알 하나를 지금 구역에 놓는다. 종은 부화할 때까지 화면에 안 보인다. 드물게 색 변이가 나온다.
  * now = 지금 바다 시각(시간 안의 소수까지). 부화가 1시간보다 짧아서 시간 첫머리(world.tick)로 잡으면 시간 중간에 받은 알이 바로 깨어난다
  */
-function addPlayerEgg(world: World, speciesId: string, now: number): Fish {
+export function addPlayerEgg(world: World, speciesId: string, now: number): Fish { // 밸런스 확인 스크립트(scripts/)도 쓴다
   const fish = newFish(world, 'player', t('나', 'Me'), speciesId, world.zoneId);
   fish.hatchAt = now + EGG_HATCH_TICKS;
   fish.name = pickName(world);

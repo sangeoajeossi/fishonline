@@ -295,6 +295,9 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; align-se
 .news-row.spectacle, .news-row.buddyJoin, .news-row.trait { color: #a6f0c0; }
 .news-row.buddyLeft, .news-row.aftermath { color: #c8b8e8; }
 /* 요약 창 맨 위 내레이션 한 줄 */
+/* 그림일기: 날짜 머리줄과 사진 밑 「~했다」 문장 */
+.diary-head { font-family: var(--pixel); font-size: 13px; color: var(--sand); margin: 0 0 6px; }
+.diary-line { font-size: 13px; line-height: 1.5; }
 .narration { font-size: 15px; line-height: 1.6; color: var(--text); border-left: 2px solid var(--sand); padding: 4px 0 4px 10px; margin: 0 0 8px; }
 /* 내 물고기 카드: 대물림·버릇·단짝 줄 */
 .lineage-line, .trait-line, .buddy-line { margin-top: 5px; font-size: 12px; }

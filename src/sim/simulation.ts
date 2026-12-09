@@ -15,6 +15,7 @@ import { updateSchools } from './schools';
 import { getSpecies } from './species';
 import { updateTraits } from './traits';
 import { maybeFindTreasure } from './treasures';
+import { maybePlay } from './plays';
 import type { Fish, World } from './types';
 import { hatchDueEggs } from './world';
 
@@ -74,6 +75,7 @@ export function stepWorld(world: World): void {
   for (const fish of active()) updateBody(ctx, fish);
   for (const fish of active()) updateTraits(ctx, fish);
   for (const fish of active()) recordEncounters(ctx, fish);
+  for (const fish of active()) maybePlay(ctx, fish); // 놀이: 그림일기에만 보이는 사건(게임 수치엔 영향 없음)
   for (const fish of active()) maybeLayEgg(ctx, fish);
   for (const fish of active()) updateLesson(ctx, fish); // 가르치기(기능 2): 배우는 과목 진도
   for (const fish of active()) maybeFindTreasure(ctx, fish); // 보물 서랍(기능 5): 가끔 보물을 주워 옴
