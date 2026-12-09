@@ -16,7 +16,7 @@ import { getSpecies } from './species';
 import { updateTraits } from './traits';
 import { maybeFindTreasure } from './treasures';
 import type { Fish, World } from './types';
-import { hatch } from './world';
+import { hatchDueEggs } from './world';
 
 /** 깨어 있을 때 / 잘 때 한 시간에 오르는 배고픔 */
 const HUNGER_AWAKE = 7;
@@ -60,9 +60,7 @@ function maybeLayEgg(ctx: TickContext, fish: Fish): void {
 export function stepWorld(world: World): void {
   world.tick++;
   world.lastHunts = []; // 이번 한 시간의 사냥만 남긴다(바다 화면 연출용)
-  for (const fish of world.fish) {
-    if (fish.alive && isEgg(fish) && world.tick >= fish.hatchAt) hatch(world, fish);
-  }
+  hatchDueEggs(world, world.tick); // 꺼 둔 동안 지난 알(시간 안에서는 GameSession이 바로 깨움)
 
   updateForecasts(world); // 예보된 무리가 먼저 도착해야 이번 시간 사냥에 끼어든다
   const ctx = createContext(world);

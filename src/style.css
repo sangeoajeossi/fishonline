@@ -34,7 +34,7 @@ body {
 @keyframes rare-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
 @media (prefers-reduced-motion: reduce) { .rare-mark { animation: none; } }
 
-/* 위 줄: 바다 위에 얹은 얇은 반투명 줄. 왼쪽은 상태(포인트·시각·구역), 오른쪽은 알 찾기와 메뉴 */
+/* 위 줄: 왼쪽은 상태(포인트·시각·구역·하루 게이지·사건 칸) 다음에 알 찾기와 메뉴, 오른쪽 끝은 언어 버튼 */
 #topbar {
   position: relative; z-index: 6;
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
@@ -50,7 +50,6 @@ body {
 .menu-tab { position: relative; }
 #topbar .tab-btn.open { color: var(--sand); background: var(--panel); }
 .menu-list { position: absolute; top: calc(100% + 10px); left: 0; z-index: 6; width: 180px; background: var(--panel); padding: 6px; display: none; flex-direction: column; }
-.menu-tab:last-child .menu-list, .menu-tab:nth-last-child(2) .menu-list { left: auto; right: 0; }
 /* 하루 게이지: 어두운 칸 밤(0~6시·18~24시), 밝은 칸 낮. 흰 표시가 지금 시각 */
 .day-gauge { position: relative; width: 120px; height: 8px; background: linear-gradient(90deg, #22355a 0 25%, #e9c66a 25% 75%, #22355a 75% 100%); box-shadow: 0 0 0 2px var(--line-dim); }
 .day-marker { position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; background: #ffffff; box-shadow: 0 0 0 1px #0008; }
@@ -62,7 +61,7 @@ body {
 .menu-list .btn:hover:not(:disabled) { background: var(--panel-2); }
 
 /* 픽셀 창: 2점 테두리를 그림자로 네 변에만 그려서 모서리 한 칸이 비게(픽셀 그림의 둥근 모서리처럼) 만든다 */
-#sea, #panel, .aq-side, .aq-info, #feed, .fish-card, .modal, .toast, #fishinfo, .forecast, .bar-notice, .prompt-window, .menu-list, .digest-fish, .life-card, .shop-card, .dex-card, .move-card, .treasure, .photo-card {
+#sea, #panel, .aq-side, .aq-info, #feed, .fish-card, .modal, .toast, #fishinfo, .forecast, .bar-notice, .prompt-window, .menu-list, .digest-fish, .life-card, .shop-card, .dex-tile, .move-card, .treasure, .photo-card {
   --edge: var(--line);
   border-radius: 0;
   box-shadow: 0 -2px 0 0 var(--edge), 0 2px 0 0 var(--edge), -2px 0 0 0 var(--edge), 2px 0 0 0 var(--edge);
@@ -85,7 +84,7 @@ body { height: 100vh; overflow: hidden; }
 .digest-forecast { margin: 6px 0; }
 /* (픽셀 창 목록보다 뒤에 둬야 --edge 색이 덮이지 않는다) */
 /* 해/달 옆 사건 알림(예보): 포식자는 주황, 와 있으면 빨강, 구경거리는 초록. 와 있는 동안은 표시 점이 깜빡인다 */
-.bar-notice { --edge: #c47a35; font-family: var(--pixel); font-size: 12px; font-weight: 700; padding: 4px 10px 4px 8px; background: #33261a; color: #ffdcae; white-space: nowrap; }
+.bar-notice { --edge: #c47a35; font-family: var(--pixel); font-size: 12px; font-weight: 700; padding: 4px 10px 4px 8px; background: #33261a; color: #ffdcae; white-space: nowrap; font-variant-numeric: tabular-nums; } /* 숫자 폭 고정: 타이머가 줄 때 바로 뒤 메뉴가 들썩이지 않게 */
 .bar-notice::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; vertical-align: 1px; background: currentColor; }
 .bar-notice.active { --edge: var(--coral); background: #3a1d1a; color: #ffc9bf; }
 .bar-notice.good { --edge: #4fae84; background: #143529; color: #ccf3dd; }
@@ -175,10 +174,17 @@ body { height: 100vh; overflow: hidden; }
 .digest-fish ul { margin: 0 0 4px; padding-left: 18px; }
 .digest-fish li { margin: 2px 0; }
 
-.dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.dex-card { background: var(--ink); padding: 8px; margin: 2px; display: flex; flex-direction: column; gap: 3px; }
-.dex-card.unknown { opacity: 0.55; }
-.dex-swatch { height: 26px; }
+/* 도감: 그림 칸만 늘어놓는다. 칸을 누르면 상세 창(dexView.ts의 buildDetail) */
+.dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.dex-tile { position: relative; height: 76px; margin: 2px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--ink); cursor: pointer; }
+.dex-tile:hover { background: var(--panel-2); }
+.dex-tile:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
+.dex-img { display: block; image-rendering: pixelated; }
+/* 못 연 종: 실루엣 위에 「???」 */
+.dex-qmark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--pixel); font-size: 15px; color: var(--muted); text-shadow: 1px 1px 0 var(--ink-deep); pointer-events: none; }
+.dex-detail { display: flex; flex-direction: column; gap: 4px; min-width: min(320px, 80vw); }
+.dex-detail-art { position: relative; display: flex; align-items: center; justify-content: center; height: 140px; background: var(--ink); margin-bottom: 6px; }
+.dex-detail-art .dex-qmark { font-size: 22px; }
 /* 배지가 카드 폭에 다 안 들어가면 배지째 다음 줄로 넘긴다(줄이지 않아 한 글자씩 끊기던 것 막음) */
 .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .badges .badge { margin-left: 0; white-space: nowrap; }
@@ -239,8 +245,7 @@ body { height: 100vh; overflow: hidden; }
 .info-key { color: var(--muted); }
 /* 영어는 항목 이름이 길어서(Generation, Mom's quirks) 이름 칸을 넓힌다 */
 html[lang="en"] .info-row { grid-template-columns: 7em 1fr; }
-html[lang="en"] .dex-card .info-row { grid-template-columns: 3.8em 1fr; } /* 도감 카드는 좁고 항목 이름이 짧다(Diet·Size) */
-.fish-card .info-row, .dex-card .info-row { font-size: 12px; }
+.fish-card .info-row, .dex-detail .info-row { font-size: 12px; }
 :is(#fishinfo, .aq-info) .info-rows { display: flex; flex-direction: column; gap: 4px; }
 :is(#fishinfo, .aq-info) .info-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 /* 가운데 선택 창(갈림길·알 낳은 뒤 선택·이름 짓기): 대답하기 전엔 닫히지 않는다. 뒤 바다는 흐리게 덮인 채 계속 움직인다 */
@@ -352,11 +357,14 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; align-se
   /* 폰(좁거나 낮은 화면): 위 줄 → (질문) → 바다 화면 → 예보·내 물고기 → 바다 일지 차례로 쌓고 페이지가 스크롤된다 */
   html, body { height: auto; min-height: 100%; }
   body { overflow: auto; }
-  #topbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
-  #topbar, .bar-left, .bar-right { min-width: 0; max-width: 100%; }
-  .bar-left { flex-wrap: wrap; row-gap: 2px; gap: 10px; }
+  /* 왼쪽·오른쪽 묶음을 풀어 한 줄 흐름으로: 언어 버튼이 메뉴 줄 끝에 붙는다(혼자 한 줄을 차지하지 않게) */
+  #topbar { flex-wrap: wrap; justify-content: flex-start; gap: 2px 10px; padding: 6px 8px; }
+  .bar-left, .bar-right { display: contents; }
+  #topbar { min-width: 0; max-width: 100%; }
   .bar-notice { white-space: normal; font-size: 11px; } /* 좁은 화면에선 알림 문장을 줄바꿈 */
-  .menu-list { width: min(240px, 90vw); }
+  /* 펼친 목록은 위 줄 바로 아래에 화면 폭으로(탭 밑에 붙이면 오른쪽 탭 목록이 화면 밖으로 나가 가로 스크롤이 생김) */
+  .menu-tab { position: static; }
+  .menu-list { top: 100%; left: 8px; right: 8px; width: auto; }
   .btn { min-height: 34px; } /* 손가락으로 누를 만한 크기 */
   #layout { display: flex; flex-direction: column; gap: 10px; padding: 6px; }
   /* 질문은 바다 바로 위에 끼워 넣는다(작은 바다 화면을 가리지 않게) */

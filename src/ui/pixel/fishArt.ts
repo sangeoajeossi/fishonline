@@ -108,6 +108,21 @@ export function fishCanvas(speciesId: string, stage: GrownStage, outline: Outlin
   return canvas;
 }
 
+/** 실루엣 색: 어두운 도감 칸 바탕에서도 모양이 보이게 바탕보다 조금 밝은 푸른 회색 */
+const SILHOUETTE_COLOR = 0x35565a;
+
+/** 아직 모르는 종(도감에서 못 연 종)의 성체 그림자: 모양만 남기고 한 색으로 칠한다 */
+export function fishSilhouette(speciesId: string): HTMLCanvasElement {
+  const key = `${speciesId}|silhouette`;
+  const hit = canvasCache.get(key);
+  if (hit) return hit;
+  const sheet = sheets.get(`${speciesId}_${STAGE_INDEX.adult}`);
+  if (!sheet) throw new Error(`불러오지 않은 그림: ${speciesId} adult`);
+  const canvas = frameCanvas(sheet, 0).recolored(() => SILHOUETTE_COLOR).toCanvas();
+  canvasCache.set(key, canvas);
+  return canvas;
+}
+
 /** 알 그림(작은 진주알)을 2D 캔버스로 */
 export function eggCanvas(): HTMLCanvasElement {
   const hit = canvasCache.get('egg');

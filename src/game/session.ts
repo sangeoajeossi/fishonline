@@ -3,7 +3,7 @@ import { buildDigest, type Digest } from '../sim/digest';
 import { stepWorld } from '../sim/simulation';
 import type { Fish, Goal, LogEvent, World } from '../sim/types';
 import {
-  addFriend, boostFish, chooseCrossroad, createWorld, feedFish, findEgg, hasPlayerFish, leaveEgg, moveToZone, nameFish, raiseEgg, removeFriend, sendAdultToAquarium, setGoal, suggestName,
+  addFriend, boostFish, chooseCrossroad, createWorld, feedFish, findEgg, hasPlayerFish, hatchDueEggs, leaveEgg, moveToZone, nameFish, raiseEgg, removeFriend, sendAdultToAquarium, setGoal, suggestName,
 } from '../sim/world';
 import { pinPhoto, toggleFrame, unpinPhoto, type FrameResult, type PinResult } from './album';
 import {
@@ -63,7 +63,7 @@ export class GameSession {
     const save = loadSave();
     if (save) return new GameSession(save.world, save.meta);
     const world = createWorld(Math.floor(Math.random() * 2 ** 31));
-    findEgg(world);
+    findEgg(world, world.tick); // 새 바다는 지금이 시간 첫머리
     return new GameSession(world, newMeta(world));
   }
 
@@ -79,6 +79,8 @@ export class GameSession {
   }
   /** 다음 1시간까지 진행률 0~1 */
   get hourProgress(): number { return Math.min(1, (Date.now() - this.meta.lastRealTime) / TICK_MS); }
+  /** 지금 바다 시각(시간 안의 진행까지 소수로). 1시간보다 짧은 일(알 부화)을 잴 때 쓴다 */
+  private get seaNow(): number { return this.world.tick + this.hourProgress; }
   /** 지금 바다가 몇 번째 날인지(좋아요는 하루에 한 번) */
   get day(): number { return seaDay(this.world.tick); }
 
@@ -147,6 +149,7 @@ export class GameSession {
     // 탭이 숨겨져 있으면 돌리지 않고 기다린다 → 돌아왔을 때 한꺼번에 따라잡고 요약을 보여 줌
     if (document.visibilityState !== 'visible') return;
     this.catchUp(true); // 시간이 넘어갔을 때만 저장·화면 갱신이 일어난다
+    if (hatchDueEggs(this.world, this.seaNow)) this.commit(); // 알은 시간 중간에도 깨어난다(부화 1분)
   }
 
   private showDigestIfAway(): void {
@@ -187,7 +190,7 @@ export class GameSession {
 
   /** 알 찾기(무료): 키우는 물고기가 없으면 아무 구역으로 옮겨 가 알 하나를 찾는다. 찾은 알(없으면 null) */
   findEgg(): Fish | null {
-    const egg = findEgg(this.world);
+    const egg = findEgg(this.world, this.seaNow);
     if (egg) this.commit();
     return egg;
   }
@@ -229,7 +232,7 @@ export class GameSession {
 
   /** 알을 낳은 성체: 엄마는 아쿠아리움으로, 그 알을 키운다 */
   raiseEgg(fishId: number): void {
-    raiseEgg(this.world, fishId);
+    raiseEgg(this.world, fishId, this.seaNow);
     this.commit();
   }
 

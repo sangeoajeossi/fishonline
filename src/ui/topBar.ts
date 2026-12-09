@@ -1,4 +1,4 @@
-// 위 줄: 포인트·바다 시각·사는 구역·하루(낮·밤) 게이지·지금 알릴 사건(예보)과, 알 찾기·카테고리 탭(바다·기록·아쿠아리움·친구·시험용, 누르면 목록이 펼쳐짐).
+// 위 줄: 포인트·바다 시각·사는 구역·하루(낮·밤) 게이지·지금 알릴 사건(예보) 다음에 알 찾기·카테고리 탭(바다·기록·아쿠아리움·친구·시험용, 누르면 목록이 펼쳐짐).
 import { TEST_POINTS } from '../game/config';
 import type { GameSession } from '../game/session';
 import { lang, locale, saveLang, t } from '../i18n';
@@ -133,7 +133,8 @@ export class TopBar {
     gauge.append(this.dayMarker);
 
     const left = el('div', 'bar-left');
-    left.append(el('b', 'logo', 'FishOnline'), this.pointsEl, this.timeEl, this.zoneEl, gauge, this.dayIcon, this.noticeEl);
+    // 메뉴(알 찾기·탭)는 사건 칸 바로 다음에 둔다(오른쪽 끝에 몰려 있어 보기 힘들었음 — 사용자 지적). 오른쪽 끝엔 언어 버튼만
+    left.append(el('b', 'logo', 'FishOnline'), this.pointsEl, this.timeEl, this.zoneEl, gauge, this.dayIcon, this.noticeEl, this.eggBtn, nav);
     this.noticeEl.hidden = true;
     window.setInterval(() => this.updateNotice(), 1000); // 남은 시간 타이머를 1초마다 줄인다
     // 언어 바꾸기: 지금 상태를 저장하고 화면을 새로 띄워 모든 글을 그 언어로 다시 그린다
@@ -146,7 +147,7 @@ export class TopBar {
       location.reload();
     });
     const right = el('div', 'bar-right');
-    right.append(this.eggBtn, nav, langBtn);
+    right.append(langBtn);
     host.append(left, right);
 
     const loop = () => {

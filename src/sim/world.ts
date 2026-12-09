@@ -22,8 +22,8 @@ import { msg, t } from '../i18n';
 export const WORLD_VERSION = 9; // 9: 한 번에 한 마리만 키우기로 바뀌어 옛 저장(여러 마리)은 새로 시작
 /** 처음 사는 구역: 산호초(색이 가장 화려해서 첫인상이 좋음) */
 export const START_ZONE = 0;
-/** 알을 받고 부화까지 걸리는 시간(tick) */
-export const EGG_HATCH_TICKS = 3;
+/** 알을 받고 부화까지 걸리는 바다 시간(tick, 1 = 1시간). 바다 1분(사용자 요청) — 지금 2배 속도라 현실 30초 */
+export const EGG_HATCH_TICKS = 1 / 60;
 /** 밥 한 번에 줄어드는 배고픔 */
 const FEED_AMOUNT = 60;
 /** 성장 촉진 한 번에 오르는 성장도 */
@@ -57,10 +57,13 @@ export function rollEggSpecies(world: World): string {
   return pickWeighted(world, SPECIES.filter((s) => fitsZone(s.depth, zone)), (s) => RARITY_WEIGHT[s.rarity]).id;
 }
 
-/** 유저 알 하나를 지금 구역에 놓는다. 종은 부화할 때까지 화면에 안 보인다. 드물게 색 변이가 나온다 */
-export function addPlayerEgg(world: World, speciesId: string): Fish {
+/**
+ * 유저 알 하나를 지금 구역에 놓는다. 종은 부화할 때까지 화면에 안 보인다. 드물게 색 변이가 나온다.
+ * now = 지금 바다 시각(시간 안의 소수까지). 부화가 1시간보다 짧아서 시간 첫머리(world.tick)로 잡으면 시간 중간에 받은 알이 바로 깨어난다
+ */
+function addPlayerEgg(world: World, speciesId: string, now: number): Fish {
   const fish = newFish(world, 'player', t('나', 'Me'), speciesId, world.zoneId);
-  fish.hatchAt = world.tick + EGG_HATCH_TICKS;
+  fish.hatchAt = now + EGG_HATCH_TICKS;
   fish.name = pickName(world);
   fish.variant = rollPlayerVariant(world);
   world.fish.push(fish);
@@ -68,8 +71,8 @@ export function addPlayerEgg(world: World, speciesId: string): Fish {
 }
 
 /** 내 성체가 낳은 알을 놓는다(대물림): 엄마를 적고, 엄마의 버릇 하나와 색 변이를 물려받을 수 있다 */
-export function addChildEgg(world: World, parent: Fish): Fish {
-  const egg = addPlayerEgg(world, parent.speciesId);
+function addChildEgg(world: World, parent: Fish, now: number): Fish {
+  const egg = addPlayerEgg(world, parent.speciesId, now);
   egg.parent = { id: parent.id, name: parent.name };
   egg.generation = parent.generation + 1;
   egg.traits = inheritTrait(world, parent);
@@ -93,24 +96,24 @@ export function hasPlayerFish(world: Readonly<World>): boolean {
  * 알 찾기(무료): 키우는 물고기가 없을 때만. 아무 구역으로 이사하고 거기서 알 하나를 찾는다.
  * 절반은 그냥 바다의 알, 절반은 다른 유저가 남긴 알(엄마 정보가 붙고 엄마 버릇 하나·색 변이를 물려받을 수 있음). 못 찾으면 null
  */
-export function findEgg(world: World): Fish | null {
+export function findEgg(world: World, now: number): Fish | null {
   if (hasPlayerFish(world)) return null;
   const zone = ZONES[Math.floor(random(world) * ZONES.length)];
   if (zone.id !== world.zoneId) moveToZone(world, zone.id);
   const speciesId = rollEggSpecies(world);
-  if (!chance(world, FOREIGN_EGG_CHANCE)) return addPlayerEgg(world, speciesId);
-  return addForeignEgg(world, speciesId);
+  if (!chance(world, FOREIGN_EGG_CHANCE)) return addPlayerEgg(world, speciesId, now);
+  return addForeignEgg(world, speciesId, now);
 }
 
 /** 다른 유저가 남긴 알: 그 유저의 다 자란 엄마 물고기를 지어내(버릇·재주는 다른 유저 물고기와 같은 규칙) 엄마 정보로 적는다. 엄마는 바다엔 넣지 않는다 */
-function addForeignEgg(world: World, speciesId: string): Fish {
+function addForeignEgg(world: World, speciesId: string, now: number): Fish {
   const owner = pick(world, OWNER_NAMES) ?? OWNER_NAMES[0];
   const mother = newFish(world, 'other', owner, speciesId, world.zoneId);
   mother.name = pick(world, PET_NAMES) ?? PET_NAMES[0];
   mother.growth = 100;
   mother.variant = rollPlayerVariant(world);
   dressNeighbor(world, mother);
-  const egg = addPlayerEgg(world, speciesId);
+  const egg = addPlayerEgg(world, speciesId, now);
   const parent: ParentInfo = { id: mother.id, name: mother.name, ownerName: owner, speciesId, traits: [...mother.traits], taught: [...(mother.care?.taught ?? [])] };
   egg.parent = parent;
   egg.generation = 2 + Math.floor(random(world) * FOREIGN_MAX_GENERATION);
@@ -120,11 +123,11 @@ function addForeignEgg(world: World, speciesId: string): Fish {
 }
 
 /** 알을 낳은 성체: 엄마는 아쿠아리움으로 보내고 그 알을 키운다(대물림) */
-export function raiseEgg(world: World, id: number): void {
+export function raiseEgg(world: World, id: number, now: number): void {
   const fish = findPlayerFish(world, id);
   if (!fish?.eggPending) return;
   fish.eggPending = false;
-  addChildEgg(world, fish);
+  addChildEgg(world, fish, now);
   sendToAquarium(world, fish);
 }
 
@@ -186,6 +189,17 @@ function sendToAquarium(world: World, fish: Fish): void {
   world.fish = world.fish.filter((f) => f.id !== fish.id);
   world.aquarium.push({ id: fish.id, speciesId: fish.speciesId, name: fish.name, collectedTick: world.tick, variant: fish.variant });
   world.dex[fish.speciesId].collected = true;
+}
+
+/** 부화 시각(now = 바다 시각, 소수 가능)이 지난 알을 깨운다. 깨어난 게 있으면 true. 매 시간(stepWorld)과, 시간 안에서는 GameSession이 부른다 */
+export function hatchDueEggs(world: World, now: number): boolean {
+  let any = false;
+  for (const fish of world.fish) {
+    if (!fish.alive || !isEgg(fish) || now < fish.hatchAt) continue;
+    hatch(world, fish);
+    any = true;
+  }
+  return any;
 }
 
 /** 알에서 깨어나는 순간. 이 종을 본 것으로 친다(도감은 성체가 돼야 오름) */

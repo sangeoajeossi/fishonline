@@ -11,7 +11,7 @@ import { zoneName } from '../sim/zones';
 import { t } from '../i18n';
 import { el, toast } from './overlay';
 import { infoRow } from './fishInfoPanel';
-import { STAGE_LABEL, displayName, habitRows, josa, parentRows, speciesLabel, rareMark } from './text';
+import { STAGE_LABEL, displayName, formatCountdown, habitRows, josa, parentRows, speciesLabel, rareMark } from './text';
 import { isGuardBuddy } from '../sim/buddies';
 
 /** 덧붙인 기능이 물고기 카드에 끼워 넣을 줄(친밀도·가르치기 등). 없으면 null */
@@ -24,11 +24,22 @@ export class FishPanel {
   private readonly sections: FishCardSection[] = [];
   /** 펼쳐 둔 카드의 물고기 id. 나머지 카드는 이름·성장·배고픔 한 줄만 보인다(여러 마리일 때 목록이 너무 길어지지 않게) */
   private readonly opened = new Set<number>();
+  /** 알 카드의 부화 타이머 글자와 그 알(없으면 null). 1초마다 글자만 갈아 쓴다(카드 전체를 다시 그리지 않음) */
+  private hatchTimer: { text: HTMLElement; fish: Fish } | null = null;
 
   /** 떠난 물고기 목록은 두지 않는다(메뉴의 「일생 기록」에 다 남아 있음 — 사용자 결정) */
   constructor(host: HTMLElement, session: GameSession) {
     this.host = host;
     this.session = session;
+    window.setInterval(() => this.updateHatchTimer(), 1000);
+  }
+
+  /** 알이 깨어날 때까지 남은 현실 시간을 「부화까지 0:30」처럼 쓴다 */
+  private updateHatchTimer(): void {
+    const timer = this.hatchTimer;
+    if (!timer || !timer.text.isConnected) return;
+    const left = formatCountdown(this.session.msUntilTick(timer.fish.hatchAt));
+    timer.text.textContent = t(`부화까지 ${left} · 무엇이 태어날까요?`, `Hatches in ${left} · What will it be?`);
   }
 
   /** 덧붙인 기능의 줄을 더한다(버릇·단짝 줄 아래, 목표 버튼 위) */
@@ -67,8 +78,10 @@ export class FishPanel {
 
     if (stage === 'egg') {
       // 알일 땐 아무 정보도 주지 않는다(엄마·종은 부화해야 알 수 있음)
-      const hoursLeft = Math.max(0, fish.hatchAt - this.session.state.tick);
-      card.append(el('div', 'muted', t(`부화까지 ${hoursLeft}시간 · 무엇이 태어날까요?`, `Hatches in ${hoursLeft}h · What will it be?`)));
+      // 부화는 1시간보다 짧아(바다 1분) 남은 현실 시간을 타이머로 보여 준다
+      this.hatchTimer = { text: el('div', 'muted'), fish };
+      this.updateHatchTimer();
+      card.append(this.hatchTimer.text);
       return card;
     }
 
