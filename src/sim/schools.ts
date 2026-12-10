@@ -10,8 +10,8 @@ import { msg } from '../i18n';
 export const SCHOOL_MIN_OTHERS = 2;
 /** 일생 카드에 남기는 무리 친구 최대 수 */
 const MAX_FRIENDS = 4;
-/** 이보다 배고프면 먹이를 찾아 무리를 떠난다 */
-const LEAVE_HUNGER = 85;
+/** 포만감이 이보다 낮으면 먹이를 찾아 무리를 떠난다 */
+const LEAVE_FULLNESS = 15;
 
 const STAGE_ORDER: readonly Stage[] = ['egg', 'fry', 'infant', 'juvenile', 'adult'];
 
@@ -64,7 +64,7 @@ export function updateSchools(ctx: TickContext): void {
   for (const fish of ctx.world.fish) {
     if (fish.owner !== 'player' || !fish.alive || !fish.inSchool) continue;
     const others = sameSpeciesOthers(ctx.world, fish).length;
-    if (others >= SCHOOL_MIN_OTHERS && fish.hunger < LEAVE_HUNGER) continue;
+    if (others >= SCHOOL_MIN_OTHERS && fish.fullness > LEAVE_FULLNESS) continue;
     fish.inSchool = false;
     logEvent(ctx.world, fish, 'schoolLeft', { result: others < SCHOOL_MIN_OTHERS ? msg('무리가 흩어져서 다시 혼자가 됐어요', 'The school scattered. Alone again') : msg('배가 고파서 무리를 떠나 먹이를 찾아요', 'Too hungry to stay. Left the school to find food') });
   }

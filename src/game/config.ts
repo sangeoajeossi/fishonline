@@ -15,7 +15,6 @@ export const ATTENDANCE_POINTS = 100;
 export const PLAY_POINTS_PER_TICK = 2;
 
 export const PRICE_FEED = 10;
-export const PRICE_BOOST = 40;
 /** 다른 구역으로 이사하는 비용 */
 export const PRICE_MOVE = 50;
 /** 시험용 「+포인트」 버튼 한 번에 받는 포인트 */

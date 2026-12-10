@@ -17,8 +17,8 @@ export interface TraitDef {
   effects: Partial<Record<TraitEffect, number>>;
 }
 
-/** 이 배고픔 이상이면 굶주린 시간으로 센다 */
-const STARVING_HUNGER = 80;
+/** 포만감이 이 이하면 굶주린 시간으로 센다 */
+const STARVING_FULLNESS = 20;
 
 export const TRAITS: readonly TraitDef[] = [
   { id: 'alert', name: t('눈치 빠름', 'Sharp-eyed'), desc: t('포식자에게 덜 들켜요', 'Gets spotted by predators less'), earned: (f) => f.stats.escapes >= 3, effects: { detect: 0.8 } },
@@ -45,7 +45,7 @@ export function traitMult(fish: Fish, effect: TraitEffect): number {
 export function updateTraits(ctx: TickContext, fish: Fish): void {
   if (fish.owner !== 'player') return;
   if (fish.inSchool) fish.stats.schoolHours++;
-  if (fish.hunger >= STARVING_HUNGER) fish.stats.hungryHours++;
+  if (fish.fullness <= STARVING_FULLNESS) fish.stats.hungryHours++;
   for (const trait of TRAITS) {
     if (fish.traits.includes(trait.id) || !trait.earned(fish)) continue;
     fish.traits.push(trait.id);

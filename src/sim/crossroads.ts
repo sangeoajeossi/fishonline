@@ -2,7 +2,7 @@
 // 사건마다 조건·선택지·결과가 달라서 사건 하나를 데이터+함수 묶음으로 둔다.
 // 죽음으로 끝나는 결과는 단짝 갈림길의 덫 하나뿐이다(곁을 맴돈 물고기가 나를 노리던 사냥꾼일 때 — 사용자 결정: 단짝은 무조건 성공하면 안 됨).
 import { isOn } from '../features';
-import { isEgg, refOf } from './body';
+import { changeFullness, isEgg, refOf } from './body';
 import { buddyCandidates, canBuddy, makeBuddy } from './buddies';
 import { isAwake, logEvent, type TickContext } from './context';
 import { applyGrowth } from './growth';
@@ -68,25 +68,21 @@ function canAmbush(world: World, fish: Fish): boolean {
 /** 이 구역에서만 생기는 사건의 조건 */
 const inZone = (zoneId: number) => (_world: World, fish: Fish) => fish.zoneId === zoneId;
 
-function changeHunger(fish: Fish, amount: number): void {
-  fish.hunger = Math.min(100, Math.max(0, fish.hunger + amount));
-}
-
 // ── 결과 만들기 도우미: 결과마다 다른 건 무게·문장·수치뿐이라 이걸로 표를 채운다 ──
-/** 먹이를 찾음: 배고픔이 줄고(hunger) 조금 자람(grow) */
-const feast = (weight: number, text: Msg, hunger: number, grow = 0): Outcome => ({
+/** 먹이를 찾음: 포만감이 오르고(full, 유저가 고른 결과라 꽉 찰 때까지) 조금 자람(grow) */
+const feast = (weight: number, text: Msg, full: number, grow = 0): Outcome => ({
   weight,
-  apply: (world, fish) => { changeHunger(fish, -hunger); if (grow > 0) applyGrowth(world, fish, grow); return text; },
+  apply: (world, fish) => { changeFullness(fish, full); if (grow > 0) applyGrowth(world, fish, grow); return text; },
 });
-/** 혼쭐나서 물러남: 배고픔이 오르고 도망친 횟수가 늘어남(죽지는 않음) */
-const scare = (weight: number, text: Msg, hunger: number): Outcome => ({
+/** 혼쭐나서 물러남: 포만감이 줄고(hungry) 도망친 횟수가 늘어남(죽지는 않음) */
+const scare = (weight: number, text: Msg, hungry: number): Outcome => ({
   weight,
-  apply: (_world, fish) => { changeHunger(fish, hunger); fish.stats.escapes++; return text; },
+  apply: (_world, fish) => { changeFullness(fish, -hungry); fish.stats.escapes++; return text; },
 });
-/** 고생만 함: 배고픔이 오름 */
-const tire = (weight: number, text: Msg, hunger: number): Outcome => ({
+/** 고생만 함: 포만감이 줆(hungry) */
+const tire = (weight: number, text: Msg, hungry: number): Outcome => ({
   weight,
-  apply: (_world, fish) => { changeHunger(fish, hunger); return text; },
+  apply: (_world, fish) => { changeFullness(fish, -hungry); return text; },
 });
 /** 아무 일 없음 */
 const quiet = (weight: number, text: Msg): Outcome => ({ weight, apply: () => text });

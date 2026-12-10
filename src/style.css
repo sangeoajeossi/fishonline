@@ -138,7 +138,7 @@ body { height: 100vh; overflow: hidden; }
 .bar { flex: 1; height: 8px; background: var(--line-dim); overflow: hidden; }
 .bar .fill { height: 100%; background-image: repeating-linear-gradient(90deg, transparent 0 5px, #0003 5px 6px); }
 .bar.grow .fill { background-color: var(--seaglass); }
-.bar.hunger .fill { background-color: #f2a061; }
+.bar.fullness .fill { background-color: #f2a061; }
 
 .goal-row, .action-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
 .chip {

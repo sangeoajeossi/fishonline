@@ -1,5 +1,5 @@
 // 바다와 유저 정보를 브라우저(localStorage)에 저장하고 불러온다.
-import type { LogEvent, VariantId, World } from '../sim/types';
+import type { Fish, LogEvent, VariantId, World } from '../sim/types';
 import { addMissingSpecies, WORLD_VERSION } from '../sim/world';
 import type { GuestNote } from './guestbook';
 
@@ -69,6 +69,11 @@ export function loadSave(): SaveData | null {
     // 노랑가오리(stingray)를 대왕쥐가오리(manta)로 바꿨다(사용자 결정): 옛 저장의 종 id를 통째로 옮긴다. 종 id는 따옴표째로만 나와 다른 글과 안 겹친다
     const data = JSON.parse(raw.replaceAll('"stingray"', '"manta"')) as SaveData;
     if (data.world?.version !== WORLD_VERSION) return null; // 형식이 바뀐 옛 저장은 버린다
+    // 배고픔(hunger)을 포만감(fullness = 100 − 배고픔)으로 바꿨다(사용자 결정): 옛 저장의 물고기를 옮긴다
+    for (const fish of data.world.fish as (Fish & { hunger?: number })[]) {
+      if (!Number.isFinite(fish.fullness)) fish.fullness = 100 - (fish.hunger ?? 20); // 없거나 깨진 값(null)이면 배고픔에서 계산, 그것도 없으면 새 물고기 기본 80
+      delete fish.hunger;
+    }
     addMissingSpecies(data.world); // 저장 뒤에 새로 생긴 종이 있으면 도감 칸·바다 물고기를 채운다
     return data;
   } catch {

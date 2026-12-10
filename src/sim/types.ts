@@ -113,8 +113,8 @@ export interface Fish {
   zoneId: number;
   /** 성장도 0~100. 100이면 성체 */
   growth: number;
-  /** 배고픔 0~100 */
-  hunger: number;
+  /** 포만감 0~100(높을수록 배부름). 옛 저장의 배고픔(hunger)은 game/save.ts의 loadSave가 100 − 배고픔으로 옮김 */
+  fullness: number;
   alive: boolean;
   /** 알이면 부화하는 시각(tick). 알이 아니면 -1 */
   hatchAt: number;

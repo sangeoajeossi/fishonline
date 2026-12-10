@@ -1,10 +1,9 @@
-// 바다(World)를 새로 만들고, 내 알을 놓고, 유저가 누르는 즉시 행동(밥·성장 촉진·목표·성체 선택·갈림길·이사·친구)을 처리한다.
-import { isEgg, stageOf } from './body';
+// 바다(World)를 새로 만들고, 내 알을 놓고, 유저가 누르는 즉시 행동(밥·목표·성체 선택·갈림길·이사·친구)을 처리한다.
+import { changeFullness, isEgg, stageOf } from './body';
 import { endAllBuddies } from './buddies';
 import { logEvent } from './context';
 import { resolveCrossroad } from './crossroads';
 import { addFriendName, removeFriendName } from './friends';
-import { applyGrowth } from './growth';
 import { recordLifeCard } from './lifeCards';
 import { OWNER_NAMES, PET_NAMES } from './names';
 import { bringFriendFish, populateZone, settleSpecies } from './others';
@@ -24,10 +23,10 @@ export const WORLD_VERSION = 9; // 9: 한 번에 한 마리만 키우기로 바�
 export const START_ZONE = 0;
 /** 알을 받고 부화까지 걸리는 바다 시간(tick, 1 = 1시간). 바다 1분(사용자 요청) — 지금 2배 속도라 현실 30초 */
 export const EGG_HATCH_TICKS = 1 / 60;
-/** 밥 한 번에 줄어드는 배고픔 */
-const FEED_AMOUNT = 60;
-/** 성장 촉진 한 번에 오르는 성장도 */
-const BOOST_AMOUNT = 20;
+/** 밥 한 번에 오르는 포만감(두 번쯤 주면 꽉 참) */
+const FEED_AMOUNT = 35;
+/** 포만감이 이 이상이면 배불러서 밥을 못 준다(꽉 찬 근처에서 준 밥이 넘쳐 버려지지 않게) */
+const FEED_FULL_LIMIT = 85;
 
 /** 새 바다. 시작 구역에 사는 다른 유저 물고기를 채운다. 시작 시각은 첫날 아침 8시 */
 export function createWorld(seed: number): World {
@@ -155,19 +154,16 @@ export function findPlayerFish(world: World, id: number): Fish | undefined {
   return world.fish.find((f) => f.id === id && f.owner === 'player' && f.alive);
 }
 
-/** 밥 주기: 누르는 즉시 배고픔이 줄어든다 */
-export function feedFish(world: World, id: number): boolean {
-  const fish = findPlayerFish(world, id);
-  if (!fish || fish.hatchAt >= 0) return false;
-  fish.hunger = Math.max(0, fish.hunger - FEED_AMOUNT);
-  return true;
+/** 배불러서 밥을 더 못 먹는지(밥 주기 버튼을 끄는 데도 쓴다) */
+export function tooFullToFeed(fish: Fish): boolean {
+  return fish.fullness >= FEED_FULL_LIMIT;
 }
 
-/** 성장 촉진: 누르는 즉시 성장도가 오른다 */
-export function boostFish(world: World, id: number): boolean {
+/** 밥 주기: 누르는 즉시 포만감이 오른다(스스로 먹는 먹이의 상한 위까지 채울 수 있는 유일한 길). 배부르면 못 준다 */
+export function feedFish(world: World, id: number): boolean {
   const fish = findPlayerFish(world, id);
-  if (!fish || fish.hatchAt >= 0 || fish.growth >= 100) return false;
-  applyGrowth(world, fish, BOOST_AMOUNT);
+  if (!fish || fish.hatchAt >= 0 || tooFullToFeed(fish)) return false;
+  changeFullness(fish, FEED_AMOUNT);
   return true;
 }
 

@@ -88,7 +88,7 @@ class PackKind implements ForecastKind {
     for (let i = 0; i < f.packSize; i++) {
       const fish = spawnOther(world, f.speciesId, 100, 100);
       fish.zoneId = f.zoneId;
-      fish.hunger = 100;
+      fish.fullness = 0; // 굶주린 채로 온다
       fish.leaveAt = f.endTick;
       first ??= fish;
     }

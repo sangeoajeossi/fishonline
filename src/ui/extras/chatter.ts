@@ -1,9 +1,10 @@
 // 어항 혼잣말(기능 6): 켜 둔 동안 몇 초마다 물고기 하나의 머리 위에 짧은 혼잣말이 떴다 사라진다. 화면 장식일 뿐 바다 계산엔 영향이 없다.
-// 어떤 말을 할지는 그 물고기의 상태(배고픔·밤낮·친밀도·배우는 중·단짝·버릇·예보)로 고른다. 말 후보는 표로 둔다.
+// 어떤 말을 할지는 그 물고기의 상태(포만감·밤낮·친밀도·배우는 중·단짝·버릇·예보)로 고른다. 말 후보는 표로 둔다.
 import { Container, Graphics, Text } from 'pixi.js';
 import { affectionOf } from '../../game/care';
 import { isFollowed } from '../../game/follow';
 import { t } from '../../i18n';
+import { HUNGRY_FULLNESS } from '../../sim/body';
 import { isThreat, noticedForecasts } from '../../sim/forecasts';
 import { getLesson } from '../../sim/lessons';
 import { getSpecies } from '../../sim/species';
@@ -38,7 +39,7 @@ const TRAIT_LINES: Record<string, string> = {
 };
 
 const RULES: readonly ChatRule[] = [
-  { when: (f) => f.hunger >= 60, lines: () => [t('배고파…', 'So hungry…'), t('(밥 생각뿐이야)', '(thinking only of food)')] },
+  { when: (f) => f.fullness <= HUNGRY_FULLNESS, lines: () => [t('배고파…', 'So hungry…'), t('(밥 생각뿐이야)', '(thinking only of food)')] },
   { when: (f, w) => !awakeNow(f, w), lines: () => [t('졸려… zZ', 'Sleepy… zZ'), t('(꾸벅꾸벅)', '(nod… nod…)'), t('(지금은 쉬는 시간)', "(it's rest time now)")] },
   { when: (f) => f.owner === 'player' && affectionOf(f) >= 50, lines: () => [t('(주인이다!)', "(it's my human!)"), t('오늘도 와 줬네', 'You came again today'), t('(꼬리 살랑살랑)', '(swish swish)')] },
   { when: (f) => f.owner === 'player' && affectionOf(f) < 20, lines: () => [t('(누구지…?)', "(who's that…?)"), t('(살짝 경계 중)', '(a little wary)')] },

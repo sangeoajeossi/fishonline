@@ -1,6 +1,6 @@
 // 포식자가 같은 구역의 물고기를 덮치는 한 번의 사냥을 판정한다.
 import { tellEaten, watchKiller } from './aftermath';
-import { refOf, sizeOf, stageOf } from './body';
+import { eatWild, refOf, sizeOf, stageOf } from './body';
 import { areBuddies, buddyDetectMult, endBuddy } from './buddies';
 import { isAwake, logEvent, type TickContext } from './context';
 import { schoolOf } from './schools';
@@ -16,7 +16,7 @@ import { traitMult } from './traits';
 
 export type HuntResult = 'noTarget' | 'caught' | 'missed';
 
-/** 사냥 성공 시 줄어드는 배고픔 */
+/** 사냥 성공 시 오르는 포만감 */
 const HUNT_SATIATION = 55;
 /** 발견했을 때 기본 포획 확률 */
 const BASE_CATCH = 0.4;
@@ -55,7 +55,7 @@ export function catchPrey(world: World, predator: Fish, target: Fish): void {
   const rival = isRival(predator, target.id) || isRival(target, predator.id);
   target.alive = false;
   (world.lastHunts ??= []).push({ predatorId: predator.id, preyId: target.id, caught: true }); // 바다 화면 연출용
-  predator.hunger = Math.max(0, predator.hunger - HUNT_SATIATION);
+  eatWild(predator, HUNT_SATIATION);
   predator.stats.hunts++;
   logEvent(world, target, 'eaten', { other: refOf(predator), rival });
   logEvent(world, predator, 'hunted', { other: refOf(target), rival });

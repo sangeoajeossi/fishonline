@@ -1,6 +1,6 @@
 // 바다의 한 시간(tick 1)을 계산한다. 나중에 서버 배치가 부를 진입점이 이 stepWorld다.
 import { updateAftermath } from './aftermath';
-import { isEgg, stageOf } from './body';
+import { FULL, HUNGRY_FULLNESS, changeFullness, isEgg, stageOf } from './body';
 import { buddyGrowthMult, updateBuddies } from './buddies';
 import { createContext, isAwake, logEvent, rebuildZoneIndex, type TickContext } from './context';
 import { maybeOfferCrossroad } from './crossroads';
@@ -19,11 +19,11 @@ import { maybePlay } from './plays';
 import type { Fish, World } from './types';
 import { hatchDueEggs } from './world';
 
-/** 깨어 있을 때 / 잘 때 한 시간에 오르는 배고픔 */
-const HUNGER_AWAKE = 7;
-const HUNGER_ASLEEP = 3;
-/** 이 배고픔 미만일 때만 자란다 */
-const GROW_HUNGER_LIMIT = 60;
+/** 깨어 있을 때 / 잘 때 한 시간에 줄어드는 포만감 */
+const FULLNESS_DROP_AWAKE = 7;
+const FULLNESS_DROP_ASLEEP = 3;
+/** 내 성체는 포만감이 이보다 높을 때만 알을 낳는다 */
+const LAY_FULLNESS_MIN = 50;
 /** 종별 성장 속도에 곱하는 전체 배율(밸런스 조정용) */
 const GROWTH_MULT = 2;
 /** 바다에 남은 성체가 한 시간에 알을 낳을 확률 */
@@ -39,18 +39,18 @@ function shuffled(world: World, list: Fish[]): Fish[] {
   return out;
 }
 
-/** 배고픔이 오르고, 배부른 만큼 자란다(내 물고기·다른 유저 물고기 모두) */
+/** 포만감이 줄고, 배부른 만큼(포만감 %) 자란다(내 물고기·다른 유저 물고기 모두) */
 function updateBody(ctx: TickContext, fish: Fish): void {
   const awake = isAwake(ctx, fish);
-  fish.hunger = Math.min(100, fish.hunger + (awake ? HUNGER_AWAKE : HUNGER_ASLEEP));
-  if (fish.hunger >= GROW_HUNGER_LIMIT) return;
+  changeFullness(fish, -(awake ? FULLNESS_DROP_AWAKE : FULLNESS_DROP_ASLEEP));
+  if (fish.fullness <= HUNGRY_FULLNESS) return; // 배고프면 안 자람
   const rate = getSpecies(fish.speciesId).growthRate;
-  applyGrowth(ctx.world, fish, rate * GROWTH_MULT * (1 - fish.hunger / 100) * (awake ? 1 : 0.5) * buddyGrowthMult(fish)); // 단짝과 먹이를 나눠 먹으면 더 잘 자람
+  applyGrowth(ctx.world, fish, rate * GROWTH_MULT * (fish.fullness / FULL) * (awake ? 1 : 0.5) * buddyGrowthMult(fish)); // 단짝과 먹이를 나눠 먹으면 더 잘 자람
 }
 
 /** 바다의 내 성체가 가끔 알을 낳는다. 한 번에 한 마리만 키우므로 알은 바로 생기지 않고, 유저가 「알을 키울지 / 바다에 둘지」 고른다(world.ts의 raiseEgg·leaveEgg). 대답 전엔 더 낳지 않는다 */
 function maybeLayEgg(ctx: TickContext, fish: Fish): void {
-  if (fish.owner !== 'player' || stageOf(fish) !== 'adult' || fish.eggPending || fish.hunger >= 50) return;
+  if (fish.owner !== 'player' || stageOf(fish) !== 'adult' || fish.eggPending || fish.fullness <= LAY_FULLNESS_MIN) return;
   if (!chance(ctx.world, LAY_EGG_CHANCE)) return;
   fish.stats.eggs++;
   fish.eggPending = true;

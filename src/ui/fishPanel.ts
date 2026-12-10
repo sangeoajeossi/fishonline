@@ -1,12 +1,13 @@
-// "내 물고기" 창: 상태·엄마와 대·버릇·단짝·라이벌을 보여 주고 밥·성장 촉진·목표·아쿠아리움 보내기 버튼을 단다(갈림길·이름 짓기는 가운데 선택 창).
-import { PRICE_BOOST, PRICE_FEED } from '../game/config';
+// "내 물고기" 창: 상태·엄마와 대·버릇·단짝·라이벌을 보여 주고 밥·목표·아쿠아리움 보내기 버튼을 단다(갈림길·이름 짓기는 가운데 선택 창).
+import { PRICE_FEED } from '../game/config';
 import type { GameSession } from '../game/session';
-import { stageOf } from '../sim/body';
+import { HUNGRY_FULLNESS, stageOf } from '../sim/body';
 import { GOALS, GOAL_ORDER } from '../sim/goals';
 import { rivalList } from '../sim/rivals';
 import { getSpecies } from '../sim/species';
 import { getTrait } from '../sim/traits';
 import type { Fish, Goal } from '../sim/types';
+import { tooFullToFeed } from '../sim/world';
 import { zoneName } from '../sim/zones';
 import { t } from '../i18n';
 import { el, toast } from './overlay';
@@ -22,7 +23,7 @@ export class FishPanel {
   private readonly session: GameSession;
 
   private readonly sections: FishCardSection[] = [];
-  /** 펼쳐 둔 카드의 물고기 id. 나머지 카드는 이름·성장·배고픔 한 줄만 보인다(여러 마리일 때 목록이 너무 길어지지 않게) */
+  /** 펼쳐 둔 카드의 물고기 id. 나머지 카드는 이름·성장·포만감 한 줄만 보인다(여러 마리일 때 목록이 너무 길어지지 않게) */
   private readonly opened = new Set<number>();
   /** 알 카드의 부화 타이머 글자와 그 알(없으면 null). 1초마다 글자만 갈아 쓴다(카드 전체를 다시 그리지 않음) */
   private hatchTimer: { text: HTMLElement; fish: Fish } | null = null;
@@ -61,7 +62,7 @@ export class FishPanel {
     this.host.scrollTop = scroll;
   }
 
-  /** 물고기 카드. open이 false면 이름 줄과 성장·배고픔 한 줄만(이름 줄을 누르면 펼침) */
+  /** 물고기 카드. open이 false면 이름 줄과 성장·포만감 한 줄만(이름 줄을 누르면 펼침) */
   private card(fish: Fish, open: boolean): HTMLElement {
     const card = el('div', 'fish-card');
     const stage = stageOf(fish);
@@ -96,16 +97,16 @@ export class FishPanel {
     if (waiting) card.classList.add('pending');
     if (!open) {
       const summary = t(
-        `성장 ${Math.round(fish.growth)} · 배고픔 ${Math.round(fish.hunger)}${waiting ? ' · ❗ 고를 것이 있어요' : ''}`,
-        `Growth ${Math.round(fish.growth)} · Hunger ${Math.round(fish.hunger)}${waiting ? ' · ❗ Needs a choice' : ''}`,
+        `성장 ${Math.round(fish.growth)} · 포만감 ${Math.round(fish.fullness)}${waiting ? ' · ❗ 고를 것이 있어요' : ''}`,
+        `Growth ${Math.round(fish.growth)} · Fullness ${Math.round(fish.fullness)}${waiting ? ' · ❗ Needs a choice' : ''}`,
       );
-      card.append(el('div', `muted small fold-summary${fish.hunger >= 60 ? ' hungry' : ''}`, summary));
+      card.append(el('div', `muted small fold-summary${fish.fullness <= HUNGRY_FULLNESS ? ' hungry' : ''}`, summary));
       return card;
     }
 
     card.append(
       bar(t('성장', 'Growth'), fish.growth, 'grow'),
-      bar(t('배고픔', 'Hunger'), fish.hunger, 'hunger'),
+      bar(t('포만감', 'Fullness'), fish.fullness, 'fullness'), // 차오를수록 배부름
       // 사는 곳과 습성: 정보 창과 같은 「항목: 값」 줄
       infoRow(t('지금', 'Now in'), zoneName(fish.zoneId)),
       ...habitRows(fish.speciesId).map(([label, value]) => infoRow(label, value)),
@@ -164,13 +165,13 @@ export class FishPanel {
     card.append(goals);
 
     const actions = el('div', 'action-row');
-    const feed = el('button', 'btn', t(`밥 주기 ${PRICE_FEED}P`, `Feed ${PRICE_FEED}P`));
-    feed.disabled = this.session.points < PRICE_FEED;
+    // 밥 주기: 배부르면(포만감이 높으면) 「배불러요」로 꺼진다 — 꽉 찬 포만감이 성장 속도를 조절한다
+    const full = tooFullToFeed(fish);
+    const feed = el('button', 'btn', full ? t('배불러요', 'Too full') : t(`밥 주기 ${PRICE_FEED}P`, `Feed ${PRICE_FEED}P`));
+    feed.disabled = full || this.session.points < PRICE_FEED;
+    feed.title = t('밥을 주면 포만감이 차올라 빨리 자라요', 'Food fills them up so they grow faster');
     feed.addEventListener('click', () => this.session.feed(fish.id));
-    const boost = el('button', 'btn', t(`성장 촉진 ${PRICE_BOOST}P`, `Growth boost ${PRICE_BOOST}P`));
-    boost.disabled = this.session.points < PRICE_BOOST || stage === 'adult';
-    boost.addEventListener('click', () => this.session.boost(fish.id));
-    actions.append(feed, boost);
+    actions.append(feed);
     card.append(actions);
     return card;
   }

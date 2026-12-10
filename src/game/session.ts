@@ -3,11 +3,11 @@ import { buildDigest, type Digest } from '../sim/digest';
 import { stepWorld } from '../sim/simulation';
 import type { Fish, Goal, LogEvent, World } from '../sim/types';
 import {
-  addFriend, boostFish, chooseCrossroad, createWorld, feedFish, findEgg, hasPlayerFish, hatchDueEggs, leaveEgg, moveToZone, nameFish, raiseEgg, removeFriend, sendAdultToAquarium, setGoal, suggestName,
+  addFriend, chooseCrossroad, createWorld, feedFish, findEgg, hasPlayerFish, hatchDueEggs, leaveEgg, moveToZone, nameFish, raiseEgg, removeFriend, sendAdultToAquarium, setGoal, suggestName,
 } from '../sim/world';
 import { pinPhoto, toggleFrame, unpinPhoto, type FrameResult, type PinResult } from './album';
 import {
-  ATTENDANCE_POINTS, DIGEST_MIN_TICKS, MAX_CATCHUP_TICKS, PASS_ATTENDANCE_MULT, PLAY_POINTS_PER_TICK, PRICE_BOOST,
+  ATTENDANCE_POINTS, DIGEST_MIN_TICKS, MAX_CATCHUP_TICKS, PASS_ATTENDANCE_MULT, PLAY_POINTS_PER_TICK,
   PRICE_FEED, PRICE_MOVE, START_POINTS, TICK_MS,
 } from './config';
 import { clearSave, loadSave, writeSave, type PhotoEntry, type PlayerMeta } from './save';
@@ -198,13 +198,6 @@ export class GameSession {
   feed(fishId: number): boolean {
     if (this.meta.points < PRICE_FEED || !feedFish(this.world, fishId)) return false;
     this.spend(PRICE_FEED);
-    this.commit();
-    return true;
-  }
-
-  boost(fishId: number): boolean {
-    if (this.meta.points < PRICE_BOOST || !boostFish(this.world, fishId)) return false;
-    this.spend(PRICE_BOOST);
     this.commit();
     return true;
   }
