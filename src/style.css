@@ -348,6 +348,8 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; align-se
 .aquarium-host { position: relative; }
 .fullscreen-btn { position: absolute; top: 8px; right: 8px; z-index: 3; padding: 2px 8px; font-size: 16px; line-height: 1.2; opacity: 0.8; }
 .fullscreen-btn:hover { opacity: 1; }
+/* 전체화면인 동안: 「✕ 나가기」 글자 버튼으로 또렷하게(⛶만으로는 끄는 버튼인 줄 모름) */
+.fullscreen .fullscreen-btn { opacity: 1; font-family: var(--pixel); font-size: 14px; padding: 4px 10px; z-index: 5; }
 /* 전체화면: 어항이 화면 전체를 덮는다(창보다 위, 알림 토스트보다 아래) */
 #sea.fullscreen, .aquarium-host.fullscreen {
   position: fixed; inset: 0; z-index: 15; width: auto; height: auto; max-height: none; aspect-ratio: auto;
@@ -391,4 +393,6 @@ canvas.photo { width: 256px; height: 144px; image-rendering: pixelated; align-se
   @media (orientation: portrait) {
     #sea.fullscreen { top: 0; left: 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: top left; transform: translateX(100vw) rotate(90deg); }
   }
+  /* 바다만 전체화면일 때 물고기 정보 창: 바다 칸 안 오른쪽(나가기 버튼 아래)에 얹는다. fishInfoPanel.ts가 창을 바다 칸 안으로 옮김 */
+  #sea.fullscreen #fishinfo { position: absolute; top: 52px; right: 8px; bottom: 8px; width: min(300px, 44%); margin: 0; z-index: 4; font-size: 12.5px; }
 }

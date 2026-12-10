@@ -1,6 +1,7 @@
 // 물고기 정보 칸: 바다 화면에서 다른 유저의 물고기를 누르면 오른쪽 칸의 내 물고기 창 자리에 그 물고기 정보가 뜬다(보는 동안 내 물고기 정보는 숨김)
 // 이름·자란 정도·습성(문장)·나와의 관계와, 덧붙인 기능의 칸(버릇·재주·지켜보기), 주인 아쿠아리움 구경 버튼을 보여 준다.
 // 누른 물고기는 바다 화면에서 머리 위 ▼로 표시된다. 창 밖을 누르면 닫힌다. 내 물고기를 누르는 건 쓰다듬기라서 열지 않는다.
+// 폰에서 바다 화면만 전체화면일 땐 오른쪽 칸이 안 보이므로, 그동안만 창을 바다 칸 안 오른쪽에 얹는다(style.css의 #sea.fullscreen #fishinfo).
 import type { GameSession } from '../game/session';
 import { stageOf } from '../sim/body';
 import { isRival } from '../sim/rivals';
@@ -28,12 +29,15 @@ export class FishInfoPanel {
   private readonly panel: HTMLElement;
   private readonly session: GameSession;
   private readonly tank: TankView;
+  /** 바다 칸(#sea). 이 칸이 전체화면이면 정보 창을 이 안에 넣는다 */
+  private readonly sea: HTMLElement;
   private readonly parts: InfoPanelPart[] = [];
   /** 지금 창에 보여 주는 물고기 id. 닫혀 있으면 -1 */
   private fishId = -1;
 
-  constructor(panel: HTMLElement, session: GameSession, tank: TankView) {
+  constructor(panel: HTMLElement, session: GameSession, tank: TankView, sea: HTMLElement) {
     this.panel = panel;
+    this.sea = sea;
     this.host.id = 'fishinfo';
     this.host.hidden = true;
     panel.before(this.host);
@@ -45,6 +49,8 @@ export class FishInfoPanel {
     document.addEventListener('pointerdown', (e) => {
       if (this.fishId >= 0 && !this.host.contains(e.target as Node)) this.close();
     }, true);
+    // 전체화면이 켜지거나 꺼지면 닫는다(바다 칸 안에 얹어 둔 창이 전체화면이 풀린 뒤 바다 칸에 남지 않게)
+    document.addEventListener('fullscreenchange', () => this.close());
   }
 
   /** 덧붙인 기능의 칸을 더한다(습성 아래, 구경 버튼 위) */
@@ -73,6 +79,7 @@ export class FishInfoPanel {
     if (this.fishId < 0) return;
     this.fishId = -1;
     this.host.hidden = true;
+    this.panel.before(this.host); // 바다 칸 안에 얹었었다면 제자리(내 물고기 창 앞)로
     this.panel.hidden = false; // 내 물고기 정보로 돌아간다
     this.tank.select(null);
   }
@@ -116,6 +123,9 @@ export class FishInfoPanel {
     body.append(buttons);
 
     this.host.replaceChildren(head, body);
+    // 바다 칸만 전체화면이면(폰) 그 안 오른쪽에, 아니면 오른쪽 칸 내 물고기 창 자리에
+    if (this.sea.classList.contains('fullscreen')) this.sea.append(this.host);
+    else this.panel.before(this.host);
     this.host.hidden = false;
     this.panel.hidden = true; // 다른 물고기를 보는 동안 내 물고기 정보는 숨긴다
   }

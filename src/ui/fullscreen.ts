@@ -39,15 +39,24 @@ export function addFullscreenButton(host: HTMLElement, target: () => HTMLElement
   /** 지금 전체화면인 대상(아니면 null) */
   let current: HTMLElement | null = null;
 
-  // 클래스를 붙이거나 떼고 버튼 이름도 맞춘다
+  // 클래스를 붙이거나 떼고 버튼 글자·이름도 맞춘다. 켜져 있을 땐 「✕ 나가기」로 크게(⛶만으로는 끄는 버튼인 줄 모름)
   const setOn = (el: HTMLElement | null) => {
     current?.classList.remove('fullscreen');
     current = el;
     current?.classList.add('fullscreen');
     if (!current) orientation().unlock?.(); // 끄면 화면 방향 잠금을 풀어 세로로 돌아오게
+    btn.textContent = current ? t('✕ 나가기', '✕ Exit') : '⛶';
     const label = current ? t('전체화면 끄기', 'Exit fullscreen') : t('전체화면', 'Fullscreen');
     btn.title = label;
     btn.setAttribute('aria-label', label);
+  };
+
+  /** 끈다(버튼·뒤로가기·브라우저 전체화면 풀림 모두 여기로). 켤 때 넣어 둔 기록 한 칸이 남아 있으면 되돌려 지운다 */
+  const turnOff = () => {
+    if (!current) return;
+    setOn(null);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if ((history.state as { fullscreen?: boolean } | null)?.fullscreen) history.back();
   };
 
   btn.addEventListener('click', (e) => {
@@ -55,20 +64,28 @@ export function addFullscreenButton(host: HTMLElement, target: () => HTMLElement
     if (!current) {
       const t = target();
       setOn(t);
+      // 폰의 뒤로가기로도 끌 수 있게 기록을 한 칸 넣어 둔다(뒤로가기 > popstate > 끔). 안 넣으면 뒤로가기가 페이지를 떠난다
+      history.pushState({ fullscreen: true }, '');
       // 지원하면 주소줄까지 숨기는 진짜 전체화면. 실패(아이폰 사파리 등)하면 CSS로 덮은 것만 남긴다
       // 진짜 전체화면이 켜지면 화면을 가로로 잠근다(안드로이드). 못 잠그면(아이폰 등) 세로일 때 CSS가 바다를 90° 돌려 가로로 보인다
       t.requestFullscreen?.().then(() => orientation().lock?.('landscape').catch(() => {})).catch(() => {});
     } else {
-      setOn(null);
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      turnOff();
     }
   });
 
-  // ESC·뒤로가기로 브라우저 전체화면이 풀리면 CSS로 덮은 것도 같이 푼다(대상이 페이지 전체일 수 있어 document에서 듣는다).
+  // 뒤로가기: 켤 때 넣은 기록 칸이 빠졌으니 끈다(이미 꺼져 있으면 turnOff가 아무것도 안 함)
   // host가 화면에서 빠지면(아쿠아리움 창을 닫음) 더 듣지 않는다
+  const onPop = () => {
+    if (!host.isConnected) { window.removeEventListener('popstate', onPop); return; }
+    turnOff();
+  };
+  window.addEventListener('popstate', onPop);
+
+  // ESC·안드로이드 뒤로가기로 브라우저 전체화면이 풀리면 CSS로 덮은 것도 같이 푼다(대상이 페이지 전체일 수 있어 document에서 듣는다)
   const onChange = () => {
     if (!host.isConnected) { document.removeEventListener('fullscreenchange', onChange); return; }
-    if (!document.fullscreenElement && current) setOn(null);
+    if (!document.fullscreenElement) turnOff();
   };
   document.addEventListener('fullscreenchange', onChange);
 }

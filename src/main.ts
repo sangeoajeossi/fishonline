@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   await loadFishSprites(); // 물고기 그림 파일을 다 불러온 뒤에 어항을 그린다
   const session = GameSession.load();
   const sea = new TankView((fishId) => infoPanel.show(fishId));
-  const infoPanel = new FishInfoPanel(mustGet('panel'), session, sea); // 다른 유저 물고기를 누르면 내 물고기 창 자리에 그 물고기 정보
+  const infoPanel = new FishInfoPanel(mustGet('panel'), session, sea, mustGet('sea')); // 다른 유저 물고기를 누르면 내 물고기 창 자리(바다만 전체화면이면 바다 칸 오른쪽)에 그 물고기 정보
   const seaHost = mustGet('sea');
   await sea.init(seaHost);
   // ⛶: PC는 바다가 이미 창 전체라 페이지 전체를 브라우저 전체화면으로(위에 얹은 창들도 보이게), 폰은 바다 화면만 화면 가득
